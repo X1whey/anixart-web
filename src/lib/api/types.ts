@@ -1,1 +1,1 @@
-// Types from real API responses
+import { ENDPOINTS } from "./endpoints";

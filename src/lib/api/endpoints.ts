@@ -1,0 +1,1 @@
+export const ENDPOINTS: Record<string, [string, string]> = { ... full endpoints ... }

@@ -7,8 +7,8 @@ export function proxied(u?: string | null): string | null {
   const s = String(u).trim();
   if (!s) return null;
   if (s.includes("images.weserv.nl")) return s;
-  const clean = s.replace(/^https?:\/\//, "//").replace(/^\/\//, "");
-  return PROXY + encodeURIComponent(clean);
+  const full = s.startsWith("http") ? s : "https://" + s.replace(/^\/\//, "");
+  return PROXY + encodeURIComponent(full);
 }
 
 export function posterUrl(p?: string | null): string | null {

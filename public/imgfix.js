@@ -3,7 +3,7 @@
   function fix(el) {
     var s = el.getAttribute('src');
     if (s && s.indexOf('anixmirai') > -1 && s.indexOf('weserv') < 0) {
-      el.setAttribute('src', P + encodeURIComponent(s.replace(/^https?:\/\//, '')));
+      if (s.indexOf('http') === 0) el.setAttribute('src', P + encodeURIComponent(s));
     }
   }
   function scan(node) {

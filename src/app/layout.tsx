@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { StoreProvider } from "@/lib/store";
+import MediaFix from "@/components/media-fix";
 
 export const metadata: Metadata = {
   title: "Anixart Web",
@@ -12,7 +13,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ru">
       <body>
-        <StoreProvider>{children}</StoreProvider>
+        <StoreProvider>{children}<MediaFix /></StoreProvider>
       </body>
     </html>
   );

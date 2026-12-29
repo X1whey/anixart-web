@@ -61,7 +61,6 @@ export async function apiCall(
   const method = opts.method || method0;
   const path = buildPath(path0, params);
   const headers: Record<string, string> = {};
-  // token is sent as a query param directly to the API (CORS is open).
   const token = getToken();
   const base = opts.base || getBase();
 
@@ -86,9 +85,7 @@ export async function apiCall(
     return { status: res.status, data, text };
   };
 
-  // JSON first
   let r = await doFetch(false);
-  // Fallback to form if 400 with empty body
   if (method !== "GET" && method !== "HEAD" && r.status === 400 && (!r.text || r.text.trim() === "")) {
     r = await doFetch(true);
   }
@@ -101,16 +98,12 @@ export async function apiCall(
   return r.data;
 }
 
-// Convenience helpers for the endpoints used by the UI.
 export const api = {
-  // config
   urls: () => apiCall("configUrls"),
   toggles: () => apiCall("configToggles"),
   bulletins: () => apiCall("configBulletins"),
   anixPlayer: () => apiCall("configAnixPlayer"),
-  // type
   types: () => apiCall("typeAll"),
-  // auth
   signIn: (login: string, password: string) => apiCall("authSignIn", {}, { login, password }),
   signUp: (login: string, email: string, password: string) => apiCall("authSignUp", {}, { login, email, password }),
   verify: (login: string, code: string) => apiCall("authVerify", {}, { login, code }),
@@ -119,7 +112,6 @@ export const api = {
   restoreVerify: (login: string, code: string, password: string) => apiCall("authRestoreVerify", {}, { login, code, password }),
   createQr: () => apiCall("authCreateQr", {}, {}),
   qrStatus: (key: string) => apiCall("authQrStatus", {}, { key }),
-  // profile
   profileInfo: () => apiCall("profileInfo"),
   profileGet: (id: number) => apiCall("profileGet", { id }),
   profileSocial: (id: number) => apiCall("profileSocial", { id }),
@@ -142,13 +134,11 @@ export const api = {
   profileDeletionCancel: () => apiCall("profileDeletionCancel", {}, {}),
   profileThemesEdit: (theme: any) => apiCall("profilePrefThemesEdit", {}, theme),
   profileAvatarDelete: () => apiCall("profilePrefAvatarDelete"),
-  // release
   releaseGet: (id: number) => apiCall("releaseGet", { r_id: id }),
   releaseVoteAdd: (id: number, vote: number) => apiCall("releaseVoteAdd", { r_id: id, vote }),
   releaseVoteDelete: (id: number) => apiCall("releaseVoteDelete", { r_id: id }),
   releaseRandom: () => apiCall("releaseRandom"),
   releaseStreamingPlatform: (id: number) => apiCall("releaseStreamingPlatform", { releaseId: id }),
-  // episodes
   episodeTypes: (rid: number) => apiCall("episodeTypes", { releaseId: rid }),
   episodeSources: (rid: number, tid: number) => apiCall("episodeSources", { releaseId: rid, typeId: tid }),
   episodeEpisodes: (rid: number, tid: number, sid: number) => apiCall("episodeEpisodes", { releaseId: rid, typeId: tid, sourceId: sid }),
@@ -157,17 +147,14 @@ export const api = {
   episodeWatch: (rid: number, sid: number, pos?: number) => apiCall(pos ? "episodeWatchPos" : "episodeWatch", pos ? { releaseId: rid, sourceId: sid, position: pos } : { releaseId: rid, sourceId: sid }),
   episodeUnwatch: (rid: number, sid: number, pos?: number) => apiCall(pos ? "episodeUnwatchPos" : "episodeUnwatch", pos ? { releaseId: rid, sourceId: sid, position: pos } : { releaseId: rid, sourceId: sid }),
   episodeWatched: () => apiCall("episodeWatched"),
-  // comments
   releaseComments: (rid: number, page: number) => apiCall("releaseComments", { releaseId: rid, page }),
   releaseCommentAdd: (rid: number, message: string) => apiCall("releaseCommentAdd", { releaseId: rid }, { message }),
   releaseCommentEdit: (cid: number, message: string) => apiCall("releaseCommentEdit", { commentId: cid }, { message }),
   releaseCommentDelete: (cid: number) => apiCall("releaseCommentDelete", { commentId: cid }),
   releaseCommentVote: (cid: number, vote: number) => apiCall("releaseCommentVote", { commentId: cid, vote }),
   releaseCommentReplies: (cid: number, page: number) => apiCall("releaseCommentReplies", { commentId: cid, page }, {}),
-  // comments article/collection
   articleComments: (aid: number, page: number) => apiCall("articleComments", { a_id: aid, page }),
   collectionComments: (cid: number, page: number) => apiCall("collectionComments", { collectionId: cid, page }),
-  // filter/search
   filterReleases: (page: number, body: any) => apiCall("filterReleases", { page }, body),
   searchReleases: (page: number, query: string) => apiCall("searchReleases", { page }, { query }),
   searchCollections: (page: number, query: string) => apiCall("searchCollections", { page }, { query }),
@@ -176,28 +163,22 @@ export const api = {
   searchArticles: (page: number, query: string) => apiCall("searchArticles", { page }, { query }),
   searchHistory: (page: number, query: string) => apiCall("searchHistory", { page }, { query }),
   searchFavorites: (page: number, query: string) => apiCall("searchFavorites", { page }, { query }),
-  // feed/discover
   feedAll: (page: number) => apiCall("feedAll", { page }),
   feedLatest: () => apiCall("feedLatest"),
   feedLatestAll: (page: number) => apiCall("feedLatestAll", { page }),
   discoverHub: () => apiCall("discoverHub"),
   discoverRecommendations: (page: number) => apiCall("discoverRecommendations", { page }, {}),
   discoverWatching: (page: number) => apiCall("discoverWatching", { page }, {}),
-  // schedule
   schedule: () => apiCall("schedule"),
-  // history
   historyAll: (page: number) => apiCall("historyAll", { page }),
   historyAdd: (rid: number, sid: number, pos: number) => apiCall("historyAdd", { r_id: rid, s_id: sid, position: pos }),
   historyDelete: (rid: number) => apiCall("historyDelete", { r_id: rid }),
-  // favorites/bookmarks
   favoriteAll: (page: number) => apiCall("favoriteAll", { page }),
   favoriteAdd: (rid: number) => apiCall("favoriteAdd", { r_id: rid }),
   favoriteDelete: (rid: number) => apiCall("favoriteDelete", { r_id: rid }),
-  // profile list statuses
   profileListAll: (status: string | number, page: number) => apiCall("profileListAll", { status, page }),
   profileListAdd: (status: string | number, rid: number) => apiCall("profileListAdd", { status, r_id: rid }),
   profileListDelete: (status: string | number, rid: number) => apiCall("profileListDelete", { status, r_id: rid }),
-  // collections
   collectionHub: () => apiCall("collectionHub"),
   collectionAll: (page: number) => apiCall("collectionAll", { page }),
   collectionGet: (id: number) => apiCall("collectionGet", { id }),
@@ -214,7 +195,6 @@ export const api = {
   collectionMyReleaseAdd: (cid: number, rid: number) => apiCall("collectionMyReleaseAdd", { collectionId: cid, r_id: rid }),
   collectionMyReleaseRemove: (cid: number, rid: number) => apiCall("collectionMyReleaseRemove", { collectionId: cid, r_id: rid }),
   collectionCommentAdd: (cid: number, message: string) => apiCall("collectionCommentAdd", { collectionId: cid }, { message }),
-  // channels
   channelRecommendations: (page: number) => apiCall("channelRecommendations", { page }),
   channelAll: (page: number) => apiCall("channelAll", { page }, {}),
   channelGet: (id: number) => apiCall("channelGet", { c_id: id }),
@@ -229,7 +209,6 @@ export const api = {
   channelCreate: (body: any) => apiCall("channelCreate", {}, body),
   channelCreateBlog: (body: any) => apiCall("channelCreateBlog", {}, body),
   channelEditorAvailableAll: () => apiCall("channelEditorAvailableAll"),
-  // articles
   articleGet: (id: number) => apiCall("article", { a_id: id }),
   articleVote: (id: number, vote: number) => apiCall("articleVote", { a_id: id, vote }),
   articleReposts: (id: number, page: number) => apiCall("articleReposts", { a_id: id, page }),
@@ -238,7 +217,6 @@ export const api = {
   articleDelete: (aid: number) => apiCall("articleDelete", { a_id: aid }, {}),
   articleEdit: (aid: number, body: any) => apiCall("articleEdit", { a_id: aid }, body),
   articleSuggestions: (page: number) => apiCall("articleSuggestions", { page }, {}),
-  // notifications
   notificationAll: (page: number) => apiCall("notificationAll", { page }),
   notificationCount: () => apiCall("notificationCount"),
   notificationRead: () => apiCall("notificationRead"),
@@ -259,7 +237,6 @@ export const api = {
   notifPrefReportProcessEdit: () => apiCall("notifPrefReportProcessEdit"),
   notifPrefMyArticleCommentEdit: () => apiCall("notifPrefMyArticleCommentEdit"),
   notifPrefMyCollectionCommentEdit: () => apiCall("notifPrefMyCollectionCommentEdit"),
-  // friends
   profileFriendAll: (id: number, page: number) => apiCall("profileFriendAll", { id, page }),
   profileFriendRecommendations: () => apiCall("profileFriendRecommendations"),
   profileFriendRequestsIn: (page: number) => apiCall("profileFriendRequestsIn", { page }),
@@ -270,11 +247,8 @@ export const api = {
   profileBlockListAll: (page: number) => apiCall("profileBlockListAll", { page }),
   profileBlockListAdd: (id: number) => apiCall("profileBlockListAdd", { id }),
   profileBlockListRemove: (id: number) => apiCall("profileBlockListRemove", { id }),
-  // badges
   profileBadgeList: (id: number) => apiCall("profileBadgeList", { id }),
-  // report
   reportReasons: (kind: string) => apiCall("report" + kind.charAt(0).toUpperCase() + kind.slice(1) + "Reasons" as any),
-  // import/export
   exportBookmarks: (body: any) => apiCall("exportBookmarks", {}, body),
   importBookmarks: (body: any) => apiCall("importBookmarks", {}, body),
 };

@@ -16,17 +16,17 @@ export function TopBar({ title, right }: { title: string; right?: ReactNode }) {
 export function BottomNav() {
   const p = usePathname();
   const items = [
-    { href: "/", ico: "🏠", label: "Главная" },
-    { href: "/catalog", ico: "🗂️", label: "Каталог" },
-    { href: "/search", ico: "🔍", label: "Поиск" },
-    { href: "/bookmarks", ico: "🔖", label: "Закладки" },
-    { href: "/profile", ico: "👤", label: "Профиль" },
+    { href: "/", label: "Главная" },
+    { href: "/catalog", label: "Каталог" },
+    { href: "/collections", label: "Подборки" },
+    { href: "/bookmarks", label: "Закладки" },
+    { href: "/profile", label: "Профиль" },
   ];
   return (
     <nav className="bottomnav">
       {items.map((it) => (
         <Link key={it.href} href={it.href} className={p === it.href ? "active" : ""}>
-          <span className="ico">{it.ico}</span>
+          <span className="ico">{it.label.charAt(0)}</span>
           <span>{it.label}</span>
         </Link>
       ))}
@@ -37,11 +37,22 @@ export function BottomNav() {
 export function PosterCard({ r, href }: { r: any; href?: string }) {
   const u = posterUrl(r?.image || r?.poster);
   const title = releaseTitle(r);
+  const genres = r?.genres ? r.genres.split(",").slice(0,3).map((g:any)=>g.trim()).join(", ") : "";
+  const rating = r?.grade ? Math.round(r.grade*10)/10 + "" : "-";
+  const episodes = r?.episodes_total != null ? r.episodes_total + " эп" : "";
   const to = href || `/release/${r.id}`;
   return (
     <Link href={to} className="poster">
-      {u ? <img src={u} alt={title} loading="lazy" /> : <div style={{ height: 165, background: "var(--card2)", borderRadius: 10 }} />}
-      <div className="t">{title}</div>
+      <div className="poster-img" style={{ width: 100, height: 150, borderRadius: 10, overflow: "hidden", flexShrink: 0 }}>
+        {u ? <img src={u} alt={title} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ width: "100%", height: "100%", background: "var(--card2)" }} />}
+      </div>
+      <div className="poster-info" style={{ paddingLeft: 12, flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+        <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}>{title}</div>
+        {genres && <div style={{ fontSize: 10, color: "#6b7280", marginBottom: 4 }}>{genres}</div>}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#6b7280" }}>
+          {rating}<span>·</span>{episodes}
+        </div>
+      </div>
     </Link>
   );
 }

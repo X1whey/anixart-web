@@ -5,9 +5,19 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && node scripts/make-404.mjs",
-    "start": "next start",
-    "lint": "next lint"
+    "start": "next start"
   },
-  "dependencies": {},
-  "devDependencies": {}
+  "dependencies": {
+    "next": "16.4.1",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@opennextjs/cloudflare": "1.20.12",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5.9.3",
+    "wrangler": "4.148.0"
+  }
 }

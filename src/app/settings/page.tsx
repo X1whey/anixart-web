@@ -43,7 +43,7 @@ export default function Settings() {
         <div className="card" style={{ marginBottom: 10 }}>
           <div style={{ fontWeight: 700, marginBottom: 6 }}>Аккаунт</div>
           {token ? (
-            <button className="btn danger" onClick={() => { logout(); window.location.href = "/"; }}>Выйти</button>
+            <button className="btn danger" onClick={() => { logout(); window.location.href = "/anixart-web/"; }}>Выйти</button>
           ) : (
             <Link href="/auth" className="btn">Войти</Link>
           )}

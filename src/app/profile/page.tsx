@@ -48,7 +48,7 @@ export default function Profile() {
 
   return (
     <>
-      <TopBar title="Профиль" right={<button className="iconbtn" onClick={() => { logout(); window.location.href = "/"; }}>🚪</button>} />
+      <TopBar title="Профиль" right={<button className="iconbtn" onClick={() => { logout(); window.location.href = "/anixart-web/"; }}>🚪</button>} />
       <Page>
         {err && <ErrBox msg={err} />}
         <div className="card" style={{ display: "flex", gap: 12, alignItems: "center" }}>

@@ -30,10 +30,10 @@ export default function Search() {
     try {
       let d: any;
       if (tab === "releases") d = await api.searchReleases(0, q.trim());
-      else if (tab "collections") d = await api.searchCollections(0, q.trim());
+      else if (tab === "collections") d = await api.searchCollections(0, q.trim());
       else if (tab === "channels") d = await api.searchChannels(0, q.trim());
       else if (tab === "profiles") d = await api.searchProfiles(0, q.trim());
-      else if (tab === "articles") d = await api.searchArticles(0, "");
+      else if (tab === "articles") d = await api.searchArticles(0, q.trim());
       else if (tab === "history") d = await api.searchHistory(0, q.trim());
       else if (tab === "favorites") d = await api.searchFavorites(0, q.trim());
       setItems(d?.content || []);
@@ -64,14 +64,14 @@ export default function Search() {
                 <div style={{ flex: 1 }}>
                   <div style={{ fontWeight: 600 }}>{it.login}</div>
                   <div className="muted small">{it.status}</div>
-                </listitem>
+                </div>
               </Link>
             );
             if (tab === "articles") return <LinkRow key={i} href={`/article/${it.id}`} img={it.image} title={it.title} sub={it.channel?.title} />;
             return <LinkRow key={i} href="#" img={it.release?.image} title={it.release?.title_ru || it.title} sub={it.message} />;
           })}
         </div>
-        {!token && (tab === "history" or "favorites")}
+        {!token && (tab === "history" || tab === "favorites") && <Empty text="Войдите, чтобы искать в истории/избранном" />}
       </Page>
       <BottomNav />
     </>

@@ -60,7 +60,7 @@ export default function Catalog() {
 
   return (
     <>
-      <TopBar title="Каталог" right={<button className="iconbtn" onClick={()=>setShowFilters(!showFilters)}>⚙️</button>} />
+      <TopBar title="Каталог" right={<button className="iconbtn" onClick={()=>setShowFilters(!showFilters)}>⚙</button>} />
       <Page>
         {showFilters && (
           <div className="card" style={{ marginBottom: 12 }}>

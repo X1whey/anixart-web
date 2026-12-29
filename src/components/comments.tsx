@@ -14,6 +14,7 @@ export default function Comments({ kind, targetId }: { kind: Kind; targetId: num
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [text, setText] = useState("");
+  const [replyTo, setReplyTo] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [editText, setEditText] = useState("");
 
@@ -44,6 +45,7 @@ export default function Comments({ kind, targetId }: { kind: Kind; targetId: num
   const vote = async (cid: number, v: number) => {
     try {
       if (kind === "release") await api.releaseCommentVote(cid, v);
+      setText("");
       load(page);
     } catch (e: any) { setErr(e?.message || "Ошибка"); }
   };
@@ -73,7 +75,7 @@ export default function Comments({ kind, targetId }: { kind: Kind; targetId: num
       {token && (
         <div style={{ marginBottom: 12 }}>
           <textarea rows={3} placeholder="Написать комментарий..." value={text} onChange={(e) => setText(e.target.value)} />
-          <div style={{ marginTop: 6 }}>
+          <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
             <button className="btn" onClick={add}>Отправить</button>
           </div>
         </div>

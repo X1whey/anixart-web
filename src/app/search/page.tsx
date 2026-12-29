@@ -9,7 +9,7 @@ const TABS = [
   { key: "releases", label: "Релизы" },
   { key: "collections", label: "Подборки" },
   { key: "channels", label: "Каналы" },
-  { key: "profiles", label: "Профили" },
+  { key: "profiles", label: "Профилы" },
   { key: "articles", label: "Статьи" },
   { key: "history", label: "История" },
   { key: "favorites", label: "Избранное" },

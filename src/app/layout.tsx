@@ -12,6 +12,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ru">
+      <head>
+        <script src="/anixart-web/imgfix.js" />
+      </head>
       <body>
         <StoreProvider>{children}<MediaFix /></StoreProvider>
       </body>

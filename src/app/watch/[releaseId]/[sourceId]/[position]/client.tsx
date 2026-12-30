@@ -91,8 +91,10 @@ export default function Watch() {
   if (err) return <><TopBar title="Плеер" /><ErrBox msg={err} /><BottomNav /></>;
   if (!ep) return <><TopBar title="Плеер" /><Loading /><BottomNav /></>;
 
-  const isIframe = !!ep.iframe;
-  const url = ep.url;
+  const isIframe = !!ep.iframe || /kodik/i.test(ep.url || "");
+  // Kodik rejects the signed d/s/ip query that the API adds (500 "Error code: ds").
+  // The plain embed URL works, so drop the query for Kodik links.
+  const url = (ep.url || "").replace(/^(https?:\/\/[^/?]*kodik[^/?]*\/[^?]*)\?.*$/i, "$1");
   const playerType = detectPlayer(url);
 
   return (

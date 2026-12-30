@@ -9,9 +9,10 @@ import Link from "next/link";
 
 export default function Watch() {
   const params = useParams();
-  const rid = Number(params?.releaseId);
-  const sid = Number(params?.sourceId);
-  const pos = Number(params?.position);
+  const qp = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
+  const rid = Number(qp.get("r")) || Number(params?.releaseId);
+  const sid = Number(qp.get("s")) || Number(params?.sourceId);
+  const pos = Number(qp.get("p")) || Number(params?.position);
   const router = useRouter();
   const { token, trackContinue } = useStore();
   const [ep, setEp] = useState<any>(null);

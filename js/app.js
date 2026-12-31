@@ -1,182 +1,510 @@
+/* Anixart web — data from api-s.anixsekai.com, UI from the Anixart APK (Anixart 11.3) */
 const API = 'https://api-s.anixsekai.com/'
 const view = document.getElementById('view')
 const topbar = document.getElementById('topbar')
+const tabbar = document.getElementById('tabbar')
+const playerEl = document.createElement('div')
+playerEl.id = 'player'
+document.body.appendChild(playerEl)
 
 let token = localStorage.getItem('anix_token') || ''
+let profile = null
+try { profile = JSON.parse(localStorage.getItem('anix_profile') || 'null') } catch (e) { profile = null }
+
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
 async function api(path, opts = {}) {
   let url = API + path
   if (token) url += (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token)
   const r = await fetch(url, {
     method: opts.method || 'GET',
-    headers: { 'User-Agent': 'Anixart/11.0', 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   })
-  return r.json()
+  const d = await r.json()
+  if (d && d.code === 401) { logoutLocal(); throw new Error('auth') }
+  return d
 }
 
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-
-function imgSrc(d) {
-  const raw = d.image || d.poster || ''
+function posterUrl(d) {
+  const raw = (d && (d.image || d.poster)) || ''
   if (!raw) return ''
   let u = raw
   if (!u.startsWith('http')) u = 'https://s.anixmirai.com/posters/' + u + '.jpg'
   return 'https://images.weserv.nl/?url=' + encodeURIComponent(u.replace(/^https?:\/\//, ''))
 }
+const titleOf = (d) => d.title_ru || d.title_original || d.title || 'Без названия'
+const gradeOf = (d) => Number(d.grade || 0) > 0 ? Number(d.grade).toFixed(1) : ''
+const epText = (d) => `${d.episodes_released ?? 0} из ${d.episodes_total ?? '?'} эп`
 
-function titleOf(d) {
-  return d.title_ru || d.title_original || d.title || 'Без названия'
+function logoutLocal() {
+  token = ''; profile = null
+  localStorage.removeItem('anix_token'); localStorage.removeItem('anix_profile')
 }
 
-function cardHtml(d) {
-  return `<a class="card" href="#/release/${d.id}"><img class="poster" loading="lazy" src="${esc(imgSrc(d))}" alt=""><span class="title">${esc(titleOf(d))}</span><span class="sub">${d.episodes_released ?? 0} из ${d.episodes_total ?? '?'} эп</span></a>`
+const ICON = {
+  search: '<svg viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.5 4.5-1.4 1.4-4.5-4.5A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M15.4 4.6 7.9 12l7.5 7.4-1.4 1.4L5 12l9-8.8 1.4 1.4Z"/></svg>',
+  close: '<svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4 6.4 5Z"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 20.3 4.6 13a4.9 4.9 0 0 1 6.9-6.9l.5.5.5-.5A4.9 4.9 0 1 1 19.4 13L12 20.3Z"/></svg>',
+  prev: '<svg viewBox="0 0 24 24"><path d="M7 5h2v14H7V5Zm10.5 1.6L11 12l6.5 5.4V6.6Z"/></svg>',
+  next: '<svg viewBox="0 0 24 24"><path d="M15 5h2v14h-2V5ZM6.5 6.6 13 12l-6.5 5.4V6.6Z"/></svg>',
+  shuffle: '<svg viewBox="0 0 24 24"><path d="M17 4h4v4h-2V6.4l-4.3 4.3-1.4-1.4L17.6 6H17V4ZM3 6h4.6l9.8 9.8V14h2v4h-4v-1.6l-9.8-9.8H3V6Zm14.4 8.4 1.4 1.4L17.6 17H18v-2h2v4h-4v-1.6l1.4-1.6ZM3 17h2.6l3.2-3.2 1.4 1.4L6.6 19H3v-2Z"/></svg>',
 }
 
-function rowHtml(d) {
-  return `<a class="row" href="#/release/${d.id}"><img class="poster" loading="lazy" src="${esc(imgSrc(d))}" alt=""><div><div class="title" style="font-size:14px;font-weight:600">${esc(titleOf(d))}</div><div class="sub">${d.episodes_released ?? 0} из ${d.episodes_total ?? '?'} эп • ${Number(d.grade || 0).toFixed(1)}★</div></div></a>`
-}
-
-function spinner() { view.innerHTML = '<div class="spinner"><i></i></div>' }
-
-function setTop(title, back) {
-  topbar.innerHTML = (back ? '<button class="iconbtn" id="backbtn">‹</button>' : '') + `<h1>${esc(title)}</h1>`
+function setChrome(title, opts = {}) {
+  const left = opts.back ? `<button class="iconbtn" id="backbtn" aria-label="Назад">${ICON.back}</button>` : ''
+  const right = (opts.right || '') + `<button class="iconbtn" id="profilebtn" aria-label="Профиль">${profile && profile.avatar ? `<span class="avatar"><img src="${esc(profile.avatar)}" alt=""></span>` : `<span class="avatar">${profile ? esc((profile.login || 'A')[0].toUpperCase()) : 'A'}</span>`}</button>`
+  topbar.innerHTML = left + `<h1>${esc(title)}</h1>` + right
   const b = document.getElementById('backbtn')
   if (b) b.onclick = () => history.back()
+  document.getElementById('profilebtn').onclick = () => { location.hash = '#/profile' }
+  tabbar.classList.toggle('hidden', !!opts.tabsHidden)
 }
 
 function setTab(tab) {
   document.querySelectorAll('#tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab))
 }
 
-let catalogCache = []
+function skeletonGrid(n = 12) {
+  return '<div class="sk-row">' + Array.from({ length: n }, () => '<div class="sk-card"><div class="p skel"></div><div class="t skel"></div></div>').join('') + '</div>'
+}
+const spinner = () => '<div class="spinner"><i></i></div>'
+const errorBox = (msg = 'Не удалось загрузить') => `<div class="empty">${esc(msg)}</div>`
+
+function cardHtml(d) {
+  return `<a class="card" href="#/release/${d.id}">
+    <img class="poster" loading="lazy" src="${esc(posterUrl(d))}" alt="">
+    <span class="title">${esc(titleOf(d))}</span>
+    <span class="sub">${esc(epText(d))}</span>
+  </a>`
+}
+
+function rowHtml(d, sub) {
+  return `<a class="row" href="#/release/${d.id}">
+    <img loading="lazy" src="${esc(posterUrl(d))}" alt="">
+    <div class="body">
+      <h3>${esc(titleOf(d))}</h3>
+      <div class="meta">${esc(sub || [d.year, d.country, epText(d)].filter(Boolean).join(' · '))}</div>
+    </div>
+    ${gradeOf(d) ? `<span class="grade">${gradeOf(d)}</span>` : ''}
+  </a>`
+}
+
+const SORTS = [[1, 'Популярное'], [4, 'Новинки'], [3, 'Рейтинг'], [5, 'Обновления']]
+const cache = {}
+let homeSort = 1
+let feedSort = 5
+let discoverSort = 3
+
+async function filtered(sort) {
+  if (cache[sort]) return cache[sort]
+  const d = await api('filter/0', { method: 'POST', body: { sort } })
+  if (d.code && d.code !== 0) throw new Error('api')
+  cache[sort] = d.content || []
+  return cache[sort]
+}
+
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem('anix_history') || '[]') } catch (e) { return [] }
+}
+function saveHistory(entry) {
+  const list = getHistory().filter((x) => !(x.rid === entry.rid && x.pos === entry.pos))
+  list.unshift(entry)
+  localStorage.setItem('anix_history', JSON.stringify(list.slice(0, 30)))
+}
 
 async function homeView() {
-  setTop('Главная')
+  setChrome('Главная')
   setTab('home')
-  spinner()
-  if (!catalogCache.length) {
-    const d = await api('filter/0', { method: 'POST', body: { sort: 1 } })
-    catalogCache = d.content || []
-  }
-  const list = catalogCache
-  const top = list.slice(0, 1)[0]
-  let html = ''
-  if (top) {
-    html += `<a class="hero" href="#/release/${top.id}"><img class="poster" src="${esc(imgSrc(top))}" alt=""><div><h2>${esc(titleOf(top))}</h2><div class="sub">${esc(top.year || '')} • ${esc(top.country || '')}</div><div class="sub" style="margin-top:6px">${esc((top.description || '').slice(0, 140))}…</div><div class="sub" style="margin-top:6px">${top.episodes_released ?? 0} из ${top.episodes_total ?? '?'} эп • ${Number(top.grade || 0).toFixed(1)}★</div></div></a>`
-  }
-  html += '<div class="section">Популярное</div><div class="grid">' + list.slice(1, 19).map(cardHtml).join('') + '</div>'
-  view.innerHTML = html
-}
-
-const sorts = [[1, 'Популярные'], [2, 'Ранние/По алфавиту'], [4, 'Новые релизы'], [3, 'Рейтинговые'], [5, 'Дата обновления']]
-let sortId = 1
-
-async function catalogView() {
-  setTop('Каталог')
-  setTab('catalog')
-  const d = await api('filter/0', { method: 'POST', body: { sort: sortId } })
-  const list = d.content || []
-  view.innerHTML = '<div class="chips">' + sorts.map(([id, n]) => `<button class="chip ${id === sortId ? 'active' : ''}" data-sort="${id}">${n}</button>`).join('') + '</div><div class="grid">' + list.map(cardHtml).join('') + '</div>'
-  view.querySelectorAll('[data-sort]').forEach((b) => {
-    b.onclick = () => { sortId = Number(b.dataset.sort); catalogView() }
+  const last = getHistory()[0]
+  const cont = last ? `<a class="continue" href="#/watch/${last.rid}/${last.tid}/${last.sid}/${last.pos}">
+      <img src="${esc(last.poster)}" alt="">
+      <div class="body"><h3>${esc(last.title)}</h3><p>${esc(last.ep)} · ${esc(last.voice || '')}</p></div>
+      <span class="go">Продолжить</span>
+    </a>` : ''
+  view.innerHTML = cont + `<div class="chips">${SORTS.map(([id, n]) => `<button class="chip ${id === homeSort ? 'active' : ''}" data-s="${id}">${n}</button>`).join('')}</div><div id="homebody">${skeletonGrid()}</div>`
+  view.querySelectorAll('[data-s]').forEach((b) => {
+    b.onclick = () => { homeSort = Number(b.dataset.s); homeView() }
   })
+  try {
+    const list = await filtered(homeSort)
+    const body = document.getElementById('homebody')
+    if (!body) return
+    body.innerHTML = list.length ? `<div class="grid">${list.map(cardHtml).join('')}</div>` : errorBox('Пусто')
+  } catch (e) {
+    const body = document.getElementById('homebody')
+    if (body) body.innerHTML = errorBox('Нет связи с сервером')
+  }
 }
 
-async function searchView() {
-  setTop('Поиск')
-  setTab('search')
-  view.innerHTML = '<form class="search"><input id="q" type="search" placeholder="Название аниме" autocomplete="off"><button class="iconbtn" type="submit">→</button></form><div id="res"></div>'
-  const form = view.querySelector('form')
-  const res = document.getElementById('res')
-  form.onsubmit = async (e) => {
-    e.preventDefault()
-    const q = document.getElementById('q').value.trim()
-    if (!q) return
-    res.innerHTML = '<div class="spinner"><i></i></div>'
-    const d = await api('search/releases/0', { method: 'POST', body: { query: q } })
-    const list = d.content || []
-    res.innerHTML = list.length ? list.map(rowHtml).join('') : '<div class="empty">Ничего не найдено</div>'
+async function discoverView() {
+  setChrome('Обзор', { right: `<button class="iconbtn" id="randbtn" aria-label="Случайный релиз">${ICON.shuffle}</button>` })
+  setTab('discover')
+  view.innerHTML = `<div class="chips">${SORTS.map(([id, n]) => `<button class="chip ${id === discoverSort ? 'active' : ''}" data-s="${id}">${n}</button>`).join('')}</div><div id="dbody">${skeletonGrid(6)}</div>`
+  view.querySelectorAll('[data-s]').forEach((b) => {
+    b.onclick = () => { discoverSort = Number(b.dataset.s); discoverView() }
+  })
+  document.getElementById('randbtn').onclick = async () => {
+    const list = await filtered(discoverSort)
+    if (list.length) location.hash = `#/release/${list[Math.floor(Math.random() * list.length)].id}`
   }
+  try {
+    const list = await filtered(discoverSort)
+    const body = document.getElementById('dbody')
+    if (!body) return
+    body.innerHTML = list.length ? `<div class="rows">${list.map((d) => rowHtml(d)).join('')}</div>` : errorBox('Пусто')
+  } catch (e) {
+    const body = document.getElementById('dbody')
+    if (body) body.innerHTML = errorBox('Нет связи с сервером')
+  }
+}
+
+async function feedView() {
+  setChrome('Лента')
+  setTab('feed')
+  view.innerHTML = `<div class="chips">${[[5, 'Свежее'], [4, 'Новые релизы'], [3, 'Рейтинг']].map(([id, n]) => `<button class="chip ${id === feedSort ? 'active' : ''}" data-s="${id}">${n}</button>`).join('')}</div><div id="fbody">${skeletonGrid(6)}</div>`
+  view.querySelectorAll('[data-s]').forEach((b) => {
+    b.onclick = () => { feedSort = Number(b.dataset.s); feedView() }
+  })
+  try {
+    const list = await filtered(feedSort)
+    const body = document.getElementById('fbody')
+    if (!body) return
+    body.innerHTML = list.length ? `<div class="rows">${list.map((d) => rowHtml(d)).join('')}</div>` : errorBox('Пусто')
+  } catch (e) {
+    const body = document.getElementById('fbody')
+    if (body) body.innerHTML = errorBox('Нет связи с сервером')
+  }
+}
+
+function getSearchHistory() {
+  try { return JSON.parse(localStorage.getItem('anix_search_history') || '[]') } catch (e) { return [] }
+}
+async function searchView(q) {
+  setChrome('Поиск')
+  setTab('search')
+  const hist = getSearchHistory()
+  view.innerHTML = `
+    <form class="searchpill" id="sform" style="padding:0 16px">
+      ${ICON.search}
+      <input id="q" type="search" placeholder="Поиск аниме" autocomplete="off" value="${esc(q || '')}" style="flex:1;height:100%;border:0;background:0;font-size:15px;color:var(--text);outline:none">
+    </form>
+    <div id="res"></div>`
+  const res = document.getElementById('res')
+  const qEl = document.getElementById('q')
+  const form = document.getElementById('sform')
+  const drawHist = () => {
+    const h = getSearchHistory()
+    if (h.length) res.innerHTML = `<div class="section">История поиска</div><div class="chips" style="margin:0;padding:6px 0">${h.map((x) => `<button class="chip outline" data-h="${esc(x)}">${esc(x)}</button>`).join('')}</div>`
+    else res.innerHTML = ''
+    res.querySelectorAll('[data-h]').forEach((b) => { b.onclick = () => { qEl.value = b.dataset.h; form.requestSubmit() } })
+  }
+  const run = async (query) => {
+    res.innerHTML = skeletonGrid(6)
+    try {
+      const d = await api('search/releases/0', { method: 'POST', body: { query } })
+      const list = d.content || []
+      res.innerHTML = list.length ? `<div class="rows">${list.map((r) => rowHtml(r)).join('')}</div>` : errorBox('Ничего не найдено')
+    } catch (e) { res.innerHTML = errorBox('Нет связи с сервером') }
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    const query = qEl.value.trim()
+    if (!query) return
+    const h = [query, ...getSearchHistory().filter((x) => x !== query)].slice(0, 12)
+    localStorage.setItem('anix_search_history', JSON.stringify(h))
+    qEl.blur()
+    run(query)
+  }
+  if (q) run(q); else drawHist()
 }
 
 async function releaseView(id) {
-  setTop('Загрузка', true)
-  setTab('')
-  spinner()
-  const d = await api('release/' + id)
-  const r = d.release || d
-  setTop(titleOf(r), true)
-  let html = `<div class="hero"><img class="poster" src="${esc(imgSrc(r))}" alt=""><div><h2>${esc(titleOf(r))}</h2><div class="sub">${esc(r.title_original || '')}</div><div class="sub" style="margin-top:6px">${esc(r.year || '')} • ${esc(r.country || '')} • ${esc(r.status?.name || '')}</div><div class="sub" style="margin-top:6px">${r.episodes_released ?? 0} из ${r.episodes_total ?? '?'} эп • ${Number(r.grade || 0).toFixed(1)}★</div></div></div>`
-  if (r.genres) html += `<div class="sub" style="margin-bottom:10px">${esc(r.genres)}</div>`
-  if (r.description) html += `<div class="section">Описание</div><div class="desc">${esc(r.description)}</div>`
-  html += '<div class="section">Озвучки и серии</div><div id="eps"><div class="spinner"><i></i></div></div>'
-  view.innerHTML = html
-  loadTypes(r.id)
-}
-
-async function loadTypes(rid) {
-  const box = document.getElementById('eps')
-  if (!box) return
-  const d = await api('episode/' + rid)
-  const types = d.types || []
-  if (!types.length) { box.innerHTML = '<div class="empty">Серий пока нет</div>'; return }
-  let tid = types[0].id
-  let sid = 0
-  const draw = async () => {
-    const s = await api(`episode/${rid}/${tid}`)
-    const sources = s.sources || []
-    let eps = []
-    if (sources.length) {
-      if (!sources.some((x) => x.id === sid)) sid = sources[0].id
-      const e = await api(`episode/${rid}/${tid}/${sid}`)
-      eps = e.episodes || []
-    }
-    box.innerHTML =
-      '<div class="seg">' + types.map((t) => `<button class="chip ${t.id === tid ? 'active' : ''}" data-type="${t.id}">${esc(t.name || t.title || 'Озвучка')}</button>`).join('') + '</div>' +
-      (sources.length ? '<div class="seg">' + sources.map((x) => `<button class="chip ${x.id === sid ? 'active' : ''}" data-src="${x.id}">${esc(x.name || 'Источник')}</button>`).join('') + '</div>' : '') +
-      (eps.length ? '<div class="seg">' + eps.map((e) => `<button class="epbtn" data-pos="${e.position ?? e.id}">${e.position ?? e.name ?? '?'}</button>`).join('') + '</div>' : '<div class="empty">Серий нет</div>')
-    box.querySelectorAll('[data-type]').forEach((b) => { b.onclick = () => { tid = Number(b.dataset.type); sid = 0; draw() } })
-    box.querySelectorAll('[data-src]').forEach((b) => { b.onclick = () => { sid = Number(b.dataset.src); draw() } })
-    box.querySelectorAll('[data-pos]').forEach((b) => { b.onclick = () => { location.hash = `#/watch/${rid}/${sid}/${b.dataset.pos}` } })
+  setChrome('', { back: true, tabsHidden: true })
+  view.innerHTML = spinner()
+  let r
+  try {
+    const d = await api('release/' + id)
+    r = d.release || d
+  } catch (e) {
+    setChrome('Релиз', { back: true, tabsHidden: true })
+    view.innerHTML = errorBox('Не удалось загрузить релиз')
+    return
   }
-  await draw()
+  setChrome(titleOf(r), { back: true, tabsHidden: true })
+  const genres = typeof r.genres === 'string' ? r.genres.split(',').map((x) => x.trim()).filter(Boolean) : (Array.isArray(r.genres) ? r.genres : [])
+  view.innerHTML = `
+    <div class="relhead">
+      <div class="backdrop" style="background-image:url('${esc(posterUrl(r))}')"></div>
+      <div class="inner">
+        <img class="poster" src="${esc(posterUrl(r))}" alt="">
+        <div style="min-width:0">
+          <h2>${esc(titleOf(r))}</h2>
+          ${r.title_original ? `<div class="orig">${esc(r.title_original)}</div>` : ''}
+          <div class="facts">
+            ${gradeOf(r) ? `<span class="fact grade">${gradeOf(r)}</span>` : ''}
+            ${r.year ? `<span class="fact">${esc(r.year)}</span>` : ''}
+            ${r.country ? `<span class="fact">${esc(r.country)}</span>` : ''}
+            ${r.status && r.status.name ? `<span class="fact">${esc(r.status.name)}</span>` : ''}
+            <span class="fact">${esc(epText(r))}</span>
+          </div>
+        </div>
+      </div>
+      ${genres.length ? `<div class="chips" style="margin:12px -16px 0;padding:0 16px">${genres.map((g) => `<span class="chip outline" style="display:inline-flex;align-items:center;cursor:default">${esc(g)}</span>`).join('')}</div>` : ''}
+    </div>
+    <div id="watchbtn"></div>
+    <div class="relactions">
+      <button class="actionbtn ${r.is_favorite ? 'on' : ''}" id="favbtn">${ICON.heart}<span>${r.is_favorite ? 'В закладках' : 'В закладки'}</span></button>
+    </div>
+    ${r.description ? `<div class="section" style="margin-top:16px">Описание</div><div class="description clamped" id="desc">${esc(r.description)}</div><button class="morebtn" id="more">Читать далее</button>` : ''}
+    <div class="section">Озвучки и серии</div>
+    <div id="eps">${spinner()}</div>`
+  const desc = document.getElementById('desc')
+  const more = document.getElementById('more')
+  if (more) more.onclick = () => {
+    const cl = desc.classList.toggle('clamped')
+    more.textContent = cl ? 'Читать далее' : 'Свернуть'
+  }
+  const favbtn = document.getElementById('favbtn')
+  favbtn.onclick = async () => {
+    if (!token) { location.hash = '#/profile'; return }
+    const add = !favbtn.classList.contains('on')
+    favbtn.disabled = true
+    try {
+      const d = await api(`favorite/${add ? 'add' : 'remove'}`, { method: 'POST', body: { release_id: Number(r.id) } })
+      if (d.code === 0) {
+        favbtn.classList.toggle('on', add)
+        favbtn.querySelector('span').textContent = add ? 'В закладках' : 'В закладки'
+        delete cache.favorites
+      }
+    } catch (e) { location.hash = '#/profile' }
+    favbtn.disabled = false
+  }
+  loadEpisodes(r)
 }
 
-async function watchView(rid, sid, pos) {
-  setTop('Плеер', true)
-  setTab('')
-  spinner()
-  const ep = await api(`episode/target/${rid}/${sid}/${pos}`)
-  let url = (ep.episode && ep.episode.url) || ep.url || ''
-  if (url.includes('kodik')) url = url.split('?')[0]
-  if (!url) { view.innerHTML = '<div class="empty">Не удалось получить ссылку на видео</div>'; return }
-  view.innerHTML = `<div style="position:relative;padding-top:56.25%;background:#000;border-radius:12px;overflow:hidden"><iframe src="${esc(url)}" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="autoplay *; fullscreen *; encrypted-media *" allowfullscreen></iframe></div>`
+const state = { r: null, types: [], tid: 0, sources: [], sid: 0, episodes: [], pos: 0 }
+
+async function loadEpisodes(r) {
+  state.r = r; state.types = []; state.sources = []; state.episodes = []
+  const box = document.getElementById('eps')
+  let types = []
+  try {
+    const d = await api('episode/' + r.id)
+    types = d.types || []
+  } catch (e) { box.innerHTML = errorBox('Ошибка при загрузке озвучек'); return }
+  if (!types.length) { box.innerHTML = errorBox('Серий пока нет'); return }
+  state.types = types
+  state.tid = types[0].id
+  const drawTypes = () => {
+    box.innerHTML = `<div class="chips">${types.map((t) => `<button class="voice ${t.id === state.tid ? 'active' : ''}" data-type="${t.id}">${t.icon ? `<img src="${esc(t.icon)}" alt="">` : ''}<span>${esc(t.name || 'Озвучка')}</span></button>`).join('')}</div><div id="srcbox"></div><div id="epbox"></div>`
+    box.querySelectorAll('[data-type]').forEach((b) => { b.onclick = () => { state.tid = Number(b.dataset.type); drawTypes(); loadSources() } })
+    loadSources()
+  }
+  const loadSources = async () => {
+    const srcbox = document.getElementById('srcbox')
+    const epbox = document.getElementById('epbox')
+    srcbox.innerHTML = spinner()
+    epbox.innerHTML = ''
+    try {
+      const s = await api(`episode/${r.id}/${state.tid}`)
+      state.sources = s.sources || []
+    } catch (e) { srcbox.innerHTML = errorBox(); return }
+    if (!state.sources.length) { srcbox.innerHTML = errorBox('Источников нет'); return }
+    state.sid = state.sources[0].id
+    const loadEps = async () => {
+      epbox.innerHTML = spinner()
+      try {
+        const e = await api(`episode/${r.id}/${state.tid}/${state.sid}`)
+        state.episodes = (e.episodes || []).slice().sort((a, b) => a.position - b.position)
+      } catch (err) { epbox.innerHTML = errorBox(); return }
+      if (!state.episodes.length) { epbox.innerHTML = errorBox('Серий нет'); return }
+      const lastEp = getHistory().find((h) => h.rid === r.id && h.tid === state.tid && h.sid === state.sid)
+      epbox.innerHTML = `<div class="epgrid">${state.episodes.map((e) => `<button class="epbtn" data-pos="${e.position}">${e.position}</button>`).join('')}</div>`
+      epbox.querySelectorAll('[data-pos]').forEach((b) => { b.onclick = () => openPlayer(Number(b.dataset.pos)) })
+      document.getElementById('watchbtn').innerHTML = `<button class="watchbtn" id="watchnow">${ICON.play}<span>Смотреть</span></button>`
+      document.getElementById('watchnow').onclick = () => openPlayer(lastEp ? lastEp.pos : state.episodes[0].position)
+      if (lastEp) {
+        const cur = epbox.querySelector(`[data-pos="${lastEp.pos}"]`)
+        if (cur) cur.classList.add('current')
+      }
+    }
+    const drawSrc = () => {
+      srcbox.innerHTML = `<div class="chips">${state.sources.map((x) => `<button class="chip ${x.id === state.sid ? 'active' : 'outline'}" data-src="${x.id}">${esc(x.name || 'Источник')}</button>`).join('')}</div>`
+      srcbox.querySelectorAll('[data-src]').forEach((b) => { b.onclick = () => { state.sid = Number(b.dataset.src); drawSrc() } })
+      loadEps()
+    }
+    drawSrc()
+  }
+  drawTypes()
+}
+
+let playerState = { pos: 0 }
+
+async function openPlayer(pos) {
+  playerState.pos = pos
+  playerEl.classList.add('on')
+  tabbar.classList.add('hidden')
+  document.body.style.overflow = 'hidden'
+  playerEl.innerHTML = `
+    <div class="stage">
+      <div class="loader"><i></i><span>Загрузка серии…</span></div>
+      <div class="ptop">
+        <button id="pclose" aria-label="Закрыть">${ICON.close}</button>
+        <div class="ptitle" id="ptitle"></div>
+      </div>
+    </div>
+    <div class="pbar">
+      <div class="prow">
+        <button class="pnav" id="pprev">${ICON.prev}<span>Пред.</span></button>
+        <div class="pep" id="pep"></div>
+        <button class="pnav" id="pnext"><span>След.</span>${ICON.next}</button>
+      </div>
+      <div class="qrow" id="qrow"></div>
+      <div class="pnote" id="pnote"></div>
+    </div>`
+  document.getElementById('pclose').onclick = closePlayer
+  document.getElementById('pprev').onclick = () => { if (playerState.pos > 1) playPos(playerState.pos - 1) }
+  document.getElementById('pnext').onclick = () => {
+    const lastPos = state.episodes.length ? state.episodes[state.episodes.length - 1].position : 0
+    if (playerState.pos < lastPos) playPos(playerState.pos + 1)
+  }
+  playPos(pos)
+}
+
+function closePlayer() {
+  playerEl.classList.remove('on')
+  playerEl.innerHTML = ''
+  document.body.style.overflow = ''
+  tabbar.classList.toggle('hidden', view.dataset.notabs === '1')
+  if (location.hash.startsWith('#/watch/')) location.hash = state.r ? `#/release/${state.r.id}` : '#/home'
+}
+
+async function playPos(pos) {
+  playerState.pos = pos
+  const r = state.r
+  const voice = (state.types.find((t) => t.id === state.tid) || {}).name || ''
+  const src = (state.sources.find((x) => x.id === state.sid) || {}).name || ''
+  document.getElementById('ptitle').textContent = titleOf(r)
+  document.getElementById('pep').textContent = `Серия ${pos} из ${state.episodes.length}`
+  document.getElementById('pprev').disabled = pos <= 1
+  const lastPos = state.episodes.length ? state.episodes[state.episodes.length - 1].position : pos
+  document.getElementById('pnext').disabled = pos >= lastPos
+  document.querySelectorAll('.epbtn').forEach((b) => b.classList.toggle('current', Number(b.dataset.pos) === pos))
+  const stage = playerEl.querySelector('.stage')
+  let loader = playerEl.querySelector('.loader')
+  if (loader) loader.style.display = 'flex'
+  const old = stage.querySelector('iframe')
+  if (old) old.remove()
+  let epData = null
+  try {
+    const d = await api(`episode/target/${r.id}/${state.sid}/${pos}`)
+    epData = d.episode
+  } catch (e) { epData = null }
+  if (!epData || !epData.url) {
+    if (loader) loader.innerHTML = '<span>Не удалось получить ссылку на видео</span>'
+    return
+  }
+  let url = epData.url
+  if (/kodik/i.test(url)) url = url.split('?')[0]
+  const iframe = document.createElement('iframe')
+  iframe.src = url
+  iframe.allow = 'autoplay *; fullscreen *; encrypted-media *; picture-in-picture *'
+  iframe.allowFullscreen = true
+  iframe.setAttribute('referrerpolicy', 'origin')
+  iframe.onload = () => { if (loader) loader.style.display = 'none' }
+  stage.appendChild(iframe)
+  const qrow = document.getElementById('qrow')
+  const qm = url.match(/\/(\d{3,4})p/)
+  const q = qm ? Number(qm[1]) : (epData.quality || 0)
+  qrow.innerHTML = q ? `<span class="qtag ${q >= 1080 ? 'q-uhd' : q >= 720 ? 'q-fhd' : 'q-sd'}">${q >= 1080 ? 'FHD' : q >= 720 ? 'HD' : 'SD'} · ${q}p</span>` : ''
+  document.getElementById('pnote').textContent = `Источник: ${src}${voice ? ' · ' + voice : ''}`
+  saveHistory({
+    rid: r.id, tid: state.tid, sid: state.sid, pos,
+    ep: `Серия ${pos}`, voice: `${voice}${src ? ' · ' + src : ''}`,
+    title: titleOf(r), poster: posterUrl(r), ts: Date.now(),
+  })
 }
 
 async function bookmarksView() {
-  setTop('Закладки')
+  setChrome('Закладки')
   setTab('bookmarks')
-  if (!token) { view.innerHTML = '<div class="empty">Войди в профиль, чтобы видеть закладки</div>'; return }
-  spinner()
-  const d = await api('favorite/all/0')
-  const list = d.content || []
-  view.innerHTML = list.length ? list.map(rowHtml).join('') : '<div class="empty">Закладок пока нет</div>'
+  if (!token) {
+    view.innerHTML = `<div class="empty">Войди в профиль, чтобы видеть закладки<br><br><a class="btn" style="display:inline-flex;align-items:center;padding:0 26px" href="#/profile">Войти</a></div>`
+    return
+  }
+  view.innerHTML = skeletonGrid(6)
+  try {
+    if (!cache.favorites) {
+      const d = await api('favorite/all/0')
+      cache.favorites = d.content || []
+    }
+    const list = cache.favorites
+    view.innerHTML = list.length ? `<div class="rows" style="padding-top:8px">${list.map((d) => rowHtml(d)).join('')}</div>` : `<div class="empty">Закладок пока нет</div>`
+  } catch (e) {
+    view.innerHTML = errorBox('Не удалось загрузить закладки')
+  }
 }
 
-function profileView() {
-  setTop('Профиль')
-  setTab('profile')
+async function profileView() {
+  setChrome('Профиль', { back: true, tabsHidden: true })
+  setTab('')
   if (token) {
-    view.innerHTML = '<div class="empty">Ты вошёл</div><button class="btn" id="logout">Выйти</button>'
-    document.getElementById('logout').onclick = () => { token = ''; localStorage.removeItem('anix_token'); profileView() }
-  } else {
-    view.innerHTML = '<form id="loginform" style="max-width:420px;margin:40px auto"><div class="search"><input id="login" placeholder="Логин или почта" autocomplete="username"></div><div class="search"><input id="pass" type="password" placeholder="Пароль" autocomplete="current-password"></div><button class="btn" type="submit">Войти</button><div id="err" class="sub" style="text-align:center;margin-top:10px;color:#f4515d"></div></form>'
-    document.getElementById('loginform').onsubmit = async (e) => {
-      e.preventDefault()
-      const d = await api('auth/signIn', { method: 'POST', body: { login: document.getElementById('login').value, password: document.getElementById('pass').value } })
-      if (d.token) { token = d.token; localStorage.setItem('anix_token', token); profileView() }
-      else document.getElementById('err').textContent = d.detail || d.error || 'Не удалось войти'
+    if (!profile) {
+      try {
+        const d = await api('profile/info')
+        const p = d.profile || d
+        profile = {
+          login: p.login || p.nickname || '',
+          avatar: p.avatar_original || p.avatar || '',
+          status: p.status && p.status.name ? p.status.name : '',
+        }
+        localStorage.setItem('anix_profile', JSON.stringify(profile))
+      } catch (e) { profile = { login: 'Аккаунт' } }
+    }
+    view.innerHTML = `<div class="profile">
+        <span class="avatar">${profile.avatar ? `<img src="${esc(profile.avatar)}" alt="">` : esc((profile.login || 'A')[0].toUpperCase())}</span>
+        <h2>${esc(profile.login)}</h2>
+        ${profile.status ? `<p>${esc(profile.status)}</p>` : ''}
+      </div>
+      <button class="btn ghost" id="logout" style="margin-top:20px">Выйти</button>`
+    document.getElementById('logout').onclick = () => { logoutLocal(); cache.favorites = null; location.hash = '#/home' }
+    return
+  }
+  view.innerHTML = `<form class="form" id="loginform">
+      <input class="field" id="login" placeholder="Логин или почта" autocomplete="username" autocapitalize="off">
+      <input class="field" id="pass" type="password" placeholder="Пароль" autocomplete="current-password">
+      <button class="btn" type="submit">Войти</button>
+      <div class="err" id="err"></div>
+    </form>`
+  document.getElementById('loginform').onsubmit = async (e) => {
+    e.preventDefault()
+    const err = document.getElementById('err')
+    err.textContent = ''
+    const login = document.getElementById('login').value.trim()
+    const password = document.getElementById('pass').value
+    if (!login || !password) { err.textContent = 'Введи логин и пароль'; return }
+    try {
+      const d = await api('auth/signIn', { method: 'POST', body: { login, password } })
+      if (d.token) {
+        token = d.token
+        localStorage.setItem('anix_token', token)
+        cache.favorites = null
+        profile = { login }
+        try {
+          const p = await api('profile/info')
+          const pr = p.profile || p
+          profile = { login: pr.login || login, avatar: pr.avatar_original || pr.avatar || '', status: pr.status && pr.status.name ? pr.status.name : '' }
+        } catch (e2) {}
+        localStorage.setItem('anix_profile', JSON.stringify(profile))
+        profileView()
+      } else {
+        err.textContent = d.detail || d.error || 'Не удалось войти'
+      }
+    } catch (e3) {
+      err.textContent = 'Не удалось войти'
     }
   }
 }
@@ -185,12 +513,38 @@ function route() {
   const h = (location.hash || '#/home').slice(2)
   const p = h.split('/')
   window.scrollTo(0, 0)
-  if (p[0] === 'catalog') return catalogView()
-  if (p[0] === 'search') return searchView()
-  if (p[0] === 'release') return releaseView(p[1])
-  if (p[0] === 'watch') return watchView(p[1], p[2], p[3])
+  view.dataset.notabs = ''
+  if (p[0] === 'discover') return discoverView()
   if (p[0] === 'bookmarks') return bookmarksView()
+  if (p[0] === 'feed') return feedView()
+  if (p[0] === 'search') return searchView(decodeURIComponent(p[1] || ''))
   if (p[0] === 'profile') return profileView()
+  if (p[0] === 'release') return releaseView(p[1])
+  if (p[0] === 'watch') {
+    const [, rid, tid, sid, pos] = p
+    setChrome('', { back: true, tabsHidden: true })
+    view.innerHTML = spinner()
+    if (state.r && String(state.r.id) === String(rid)) {
+      state.tid = Number(tid); state.sid = Number(sid)
+      return openPlayer(Number(pos))
+    }
+    return (async () => {
+      try {
+        const d = await api('release/' + rid)
+        const r = d.release || d
+        const types = (await api('episode/' + rid)).types || []
+        const sources = (await api(`episode/${rid}/${tid}`)).sources || []
+        const eps = (await api(`episode/${rid}/${tid}/${sid}`)).episodes || []
+        state.r = r
+        state.types = types
+        state.tid = Number(tid)
+        state.sources = sources
+        state.sid = Number(sid)
+        state.episodes = eps.slice().sort((a, b) => a.position - b.position)
+        return openPlayer(Number(pos))
+      } catch (e) { view.innerHTML = errorBox('Не удалось открыть серию') }
+    })()
+  }
   return homeView()
 }
 

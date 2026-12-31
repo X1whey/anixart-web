@@ -207,10 +207,11 @@ async function apiForm(path, fields, opts={}){
   }
 }
 
+const SIGNIN_ERRORS = {2:'неверный логин или почта',3:'неверный пароль'};
 const AUTH_ERRORS = {
-  2:'неверный логин или почта',
-  3:'неверный пароль',
-  4:'неверный пароль',
+  2:'неверный логин',
+  3:'неверная почта',
+  4:'пароль слишком короткий или содержит недопустимые символы',
   5:'этот никнейм уже занят',
   6:'эта почта уже занята',
   7:'неверный код',
@@ -220,7 +221,10 @@ const AUTH_ERRORS = {
   11:'слишком много регистраций с этого устройства',
   401:'нужен токен'
 };
-function authError(d){ return AUTH_ERRORS[d && d.code] || ('код ответа ' + (d && d.code)); }
+function authError(d, isSignIn){
+  const m = isSignIn ? SIGNIN_ERRORS : AUTH_ERRORS;
+  return m[d && d.code] || ('код ответа ' + (d && d.code));
+}
 
 function proxied(url){
   if(!url) return '';
@@ -470,7 +474,7 @@ $('signIn').onclick = async () => {
     setSession(d.profileToken.token, name);
     $('signInMsg').textContent = 'вошёл: ' + name;
   } else {
-    $('signInMsg').textContent = 'не пустило: ' + (res.status ? authError(d) : 'ошибка сети');
+    $('signInMsg').textContent = 'не пустило: ' + (res.status ? authError(d, true) : 'ошибка сети');
   }
 };
 

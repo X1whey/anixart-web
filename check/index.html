@@ -131,7 +131,7 @@ function proxied(url){
   return IMG_PROXY + encodeURIComponent(url.replace(/^https?:\/\//,''));
 }
 
-async function api(path, method='GET', body=null, opts={\}){
+async function api(path, method='GET', body=null, opts={}){
   const t = opts.token !== undefined ? opts.token : getToken();
   let url = API + path;
   if (t) url += (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(t);

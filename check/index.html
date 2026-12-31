@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121212">
+<title>Anixart API check</title>
+<style>
+:root{--bg:#121212;--card:#252525;--card2:#2c2c2c;--text:#fff;--text2:rgba(255,255,255,.6);--accent:#f04e5c;--ok:#3ecf8e;--bad:#ff5a5a;--warn:#f0b429;--line:rgba(255,255,255,.08)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;font-size:15px}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:820px;margin:0 auto;padding:16px 14px 60px}
+h1{font-size:22px;margin:8px 0 2px}
+.sub{color:var(--text2);font-size:13px;margin-bottom:16px;line-height:1.35}
+.sub code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:12px}
+.card{background:var(--card);border-radius:16px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input,select,textarea,button{font:inherit;color:var(--text)}
+input,select,textarea{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;outline:none;width:100%}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+textarea{font-family:ui-monospace,Menlo,monospace;font-size:12px;min-height:64px;resize:vertical}
+button{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-weight:600;cursor:pointer}
+button:active{transform:scale(.98)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.small{padding:6px 10px;font-size:13px;border-radius:9px;font-weight:500}
+button:disabled{opacity:.5}
+label{display:block;color:var(--text2);font-size:12px;margin:8px 0 4px}
+h2{font-size:16px;margin:0 0 8px}
+.muted{color:var(--text2);font-size:13px}
+.tests{display:flex;flex-direction:column;gap:6px}
+.t{display:flex;align-items:flex-start;gap:10px;background:var(--card2);border-radius:12px;padding:9px 10px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--text2);flex:none;margin-top:5px}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}.dot.warn{background:var(--warn)}.dot.run{background:var(--accent);animation:p 1s infinite}
+@keyframes p{50%{opacity:.35}}
+.t .name{font-weight:600;font-size:14px}
+.t .meta{font-size:12px;color:var(--text2);word-break:break-all;line-height:1.35}
+.t .body{flex:1;min-width:0}
+pre{background:#0d0d0d;border-radius:10px;padding:10px;overflow:auto;font-size:11px;line-height:1.4;max-height:260px;margin:8px 0 0;white-space:pre-wrap;word-break:break-all}
+.posters{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.posters img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:var(--card2);display:block}
+.posters .tt{font-size:11px;color:var(--text2);margin-top:3px;line-height:1.25;max-height:28px;overflow:hidden}
+iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000;margin-top:8px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.bar button{flex:1 1 auto}
+details summary{cursor:pointer;color:var(--text2);font-size:13px;margin-top:6px}
+a{color:#f7a3aa}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Anixart API check</h1>
+  <div class="sub">Живые запросы к <code>https://api-s.anixsekai.com/</code> прямо из Safari. Кнопка «Проверить всё» по очереди дёргает все ручки и показывает, что реально отвечает сервер.</div>
+
+  <div class="card">
+    <h2>Токен</h2>
+    <div class="muted" id="tokenState">токена нет: тесты без авторизации</div>
+    <label for="token">Токен (profile/info → token)</label>
+    <input id="token" placeholder="вставь token" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div class="row" style="margin-top:8px">
+      <button class="small" id="saveToken">Сохранить токен</button>
+      <button class="small" id="clearToken">Убрать токен</button>
+    </div>
+    <details>
+      <summary>Вход по логину и паролю (auth/signIn)</summary>
+      <label>Логин или почта</label>
+      <input id="login" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <label>Пароль</label>
+      <input id="password" type="password">
+      <div class="row" style="margin-top:8px"><button class="small" id="signIn">Войти</button></div>
+      <div class="muted" id="signInMsg" style="margin-top:6px">пароль уходит только на api-s.anixsekai.com и нигде не сохраняется</div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="bar">
+      <button class="primary" id="runAll">Проверить всё</button>
+      <button id="runAuth">Проверить вход и профиль</button>
+    </div>
+    <div class="muted" id="summary">нажми «Проверить всё»</div>
+    <div class="tests" id="tests" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <h2>Свой запрос</h2>
+    <div class="row">
+      <select id="method" style="width:110px"><option>GET</option><option>POST</option></select>
+      <input id="path" placeholder="filter/0" style="flex:1" autocapitalize="off" autocorrect="off" spellcheck="false">
+    </div>
+    <label>Тело JSON (для POST)</label>
+    <textarea id="body" placeholder='{"sort":1}' spellcheck="false"></textarea>
+    <div class="row" style="margin-top:8px"><button class="small primary" id="send">Отправить</button></div>
+    <div id="customOut"></div>
+  </div>
+
+  <div class="card">
+    <h2>Плеер</h2>
+    <div class="muted">Ссылка на видео из episode/target: сначала проверяем, отдаёт ли сервер url, затем пробуем открыть его.</div>
+    <div class="row" style="margin-top:8px">
+      <input id="prid" placeholder="release id" style="width:110px" inputmode="numeric">
+      <input id="psid" placeholder="source id" style="width:110px" inputmode="numeric">
+      <input id="ppos" placeholder="серия" style="width:80px" inputmode="numeric" value="1">
+      <button class="small primary" id="loadTarget">Получить ссылку</button>
+    </div>
+    <div id="targetOut"></div>
+  </div>
+
+  <div class="card">
+    <h2>Каталог: постеры</h2>
+    <div class="muted" id="posterHint">загрузятся после проверки filter/0</div>
+    <div class="posters" id="posters"></div>
+  </div>
+</div>
+
+<script>
+const API = 'https://api-s.anixsekai.com/';
+const IMG_PROXY = 'https://images.weserv.nl/?url=';
+const $ = (id) => document.getElementById(id);
+
+function getToken(){ return localStorage.getItem('anix_token') || ''; }
+function refreshTokenUI(){
+  const t = getToken();
+  $('tokenState').textContent = t ? 'токен сохранён, авторизованные ручки будут с ним' : 'токена нет: тесты без авторизации';
+  if (t) $('token').value = t;
+}
+$('saveToken').onclick = () => { localStorage.setItem('anix_token', $('token').value.trim()); refreshTokenUI(); };
+$('clearToken').onclick = () => { localStorage.removeItem('anix_token'); $('token').value=''; refreshTokenUI(); };
+
+function proxied(url){
+  if(!url) return '';
+  return IMG_PROXY + encodeURIComponent(url.replace(/^https?:\/\//,''));
+}
+
+async function api(path, method='GET', body=null, opts={\}){
+  const t = opts.token !== undefined ? opts.token : getToken();
+  let url = API + path;
+  if (t) url += (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(t);
+  const headers = {'API-Version':'v2'};
+  let payload;
+  if (body){
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+  const t0 = performance.now();
+  try {
+    const r = await fetch(url, {method, headers, body: payload});
+    const ms = Math.round(performance.now() - t0);
+    const text = await r.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch(e) {}
+    return {ok: r.ok, status: r.status, ms, data, text};
+  } catch(e) {
+    return {ok: false, status: 0, ms: Math.round(performance.now() - t0), data: null, text: String(e)};
+  }
+}
+
+function addRow(id, name, meta){
+  let el = document.querySelector(`[data-t="${id}"]`);
+  if (!el){
+    el = document.createElement('div');
+    el.className = 't'; el.dataset.t = id;
+    el.innerHTML = '<div class="dot"></div><div class="body"><div class="name"></div><div class="meta"></div></div>';
+    $('tests').appendChild(el);
+  }
+  el.querySelector('.name').textContent = name;
+  el.querySelector('.meta').innerHTML = meta || '';
+  return el;
+}
+function setRow(id, state, meta){
+  const el = document.querySelector(`[data-t="${id}"]`);
+  if (!el) return;
+  el.querySelector('.dot').className = 'dot ' + state;
+  if (meta !== undefined) el.querySelector('.meta').innerHTML = meta;
+}
+function jsonDetails(el, data){
+  if (!data) return;
+  const d = document.createElement('details');
+  const s = document.createElement('summary'); s.textContent = 'ответ JSON';
+  const p = document.createElement('pre'); p.textContent = JSON.stringify(data, null, 2).slice(0, 20000);
+  d.appendChild(s); d.appendChild(p);
+  el.querySelector('.body').appendChild(d);
+}
+function apiCodeOk(res){
+  if (!res.data) return false;
+  return res.data.code === 0;
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+let state = {rid:0, tid:0, sid:0};
+
+async function tFilter(){
+  addRow('filter','Каталог: filter/0', 'POST {sort:1}');
+  setRow('filter','run');
+  const res = await api('filter/0', 'POST', {sort:1});
+  const list = res.data && res.data.content || [];
+  if (apiCodeOk(res) && list.length){
+    setRow('filter','ok', `HTTP ${res.status} · code 0 · ${res.ms} мс · ${list.length} тайтлов`);
+    jsonDetails(document.querySelector('[data-t="filter"]'), res.data);
+    renderPosters(list.slice(0, 6));
+    state.rid = list[0].id;
+    return list[0].id;
+  } else {
+    setRow('filter','bad', `HTTP ${res.status} · code ${res.data && res.data.code} · ${res.ms} мс · ${esc(res.text.slice(0,120))}`);
+    return 0;
+  }
+}
+
+function renderPosters(list){
+  const box = $('posters'); box.innerHTML = '';
+  for (const it of list){
+    const d = document.createElement('div');
+    const img = document.createElement('img');
+    img.loading = 'lazy';
+    img.src = proxied(it.image || ('https://s.anixmirai.com/posters/' + it.poster + '.jpg'));
+    img.onerror = () => { img.onerror = null; img.src = it.image || ''; };
+    const tt = document.createElement('div'); tt.className='tt'; tt.textContent = it.title_ru || it.title_original || '';
+    d.appendChild(img); d.appendChild(tt); box.appendChild(d);
+  }
+  $('posterHint').textContent = `первые ${list.length} тайтлов из каталога, постеры через images.weserv.nl`;
+}
+
+async function tPagination(rid){
+  addRow('page','Пагинация: filter/1', 'POST {sort:1}');
+  setRow('page','run');
+  const res = await api('filter/1', 'POST', {sort:1});
+  const list = res.data && res.data.content || [];
+  if (apiCodeOk(res) && list.length){
+    const same = list[0] && list[0].id === rid;
+    setRow('page', same ? 'bad' : 'ok', `HTTP ${res.status} · ${list.length} тайтлов · ${same ? 'страница повторяет первую' : 'страница новая'}`);
+  } else setRow('page','bad', `HTTP ${res.status} · code ${res.data && res.data.code}`);
+}
+
+async function tSearch(){
+  addRow('search','Поиск: search/releases/0', 'POST {query}');
+  setRow('search','run');
+  const res = await api('search/releases/0', 'POST', {query:'магическая битва', searchBy:0});
+  const list = (res.data && (res.data.releases || res.data.content)) || [];
+  if (apiCodeOk(res)){
+    const via = res.data.releases ? 'releases' : (res.data.content ? 'content' : 'пусто');
+    setRow('search','ok', `HTTP ${res.status} · ${res.ms} мс · ключ ${via} · ${list.length} результатов`);
+    jsonDetails(document.querySelector('[data-t="search"]'), res.data);
+  } else setRow('search','bad', `HTTP ${res.status} · code ${res.data && res.data.code} · ${esc(res.text.slice(0,120))}`);
+}
+
+async function tRelease(rid){
+  addRow('release','Страница аниме: release/' + rid, 'GET extended_mode=false');
+  setRow('release','run');
+  const res = await api('release/' + rid + '?extended_mode=false');
+  const r = res.data && (res.data.release || res.data);
+  if (apiCodeOk(res) && r && r.id){
+    setRow('release','ok', `HTTP ${res.status} · ${res.ms} мс · «${esc(r.title_ru || r.title_original || '')}» · серий ${r.episodes_released || 0}/${r.episodes_total || 0}`);
+    jsonDetails(document.querySelector('[data-t="release"]'), r);
+  } else setRow('release','bad', `HTTP ${res.status} · code ${res.data && res.data.code}`);
+}
+
+async function tEpisodes(rid){
+  addRow('types','Озвучки: episode/' + rid, 'GET');
+  setRow('types','run');
+  const res = await api('episode/' + rid);
+  const types = res.data && res.data.types || [];
+  if (apiCodeOk(res) && types.length){
+    setRow('types','ok', `HTTP ${res.status} · ${types.length} озвучек · первая: ${esc(types[0].name || '')}`);
+    state.tid = types[0].id;
+    addRow('sources','Источники: episode/' + rid + '/' + state.tid, 'GET');
+    setRow('sources','run');
+    const r2 = await api(`episode/${rid}/${state.tid}`);
+    const srcs = r2.data && r2.data.sources || [];
+    if (apiCodeOk(r2) && srcs.length){
+      setRow('sources','ok', `HTTP ${r2.status} · ${srcs.length} источников · ${srcs.map(s=>esc(s.name)).join(', ')}`);
+      state.sid = srcs[0].id;
+      $('prid').value = rid; $('psid').value = state.sid; $('ppos').value = 1;
+      addRow('eps','Серии: episode/' + rid + '/' + state.tid + '/' + state.sid, 'GET');
+      setRow('eps','run');
+      const r3 = await api(`episode/${rid}/${state.tid}/${state.sid}`);
+      const eps = r3.data && r3.data.episodes || [];
+      if (apiCodeOk(r3) && eps.length){
+        setRow('eps','ok', `HTTP ${r3.status} · ${eps.length} серий · первая position ${eps[0].position}`);
+        await tTarget(rid, state.sid, 1);
+      } else setRow('eps','bad', `HTTP ${r3.status} · code ${r3.data && r3.data.code} · серий нет`);
+    } else setRow('sources','bad', `HTTP ${r2.status} · code ${r2.data && r2.data.code} · источников нет`);
+  } else setRow('types','bad', `HTTP ${res.status} · code ${res.data && res.data.code} · озвучек нет`);
+}
+
+async function tTarget(rid, sid, pos){
+  addRow('target','Видео: episode/target/' + rid + '/' + sid + '/' + pos, 'GET');
+  setRow('target','run');
+  const res = await api(`episode/target/${rid}/${sid}/${pos}`);
+  const ep = res.data && res.data.episode;
+  if (apiCodeOk(res) && ep && (ep.url || ep.iframe)){
+    const host = (()=>{ try { return new URL(ep.url).hostname } catch(e){ return '?' } })();
+    setRow('target','ok', `HTTP ${res.status} · ${res.ms} мс · хост ${host} · quality ${ep.quality ?? '?'}`);
+    jsonDetails(document.querySelector('[data-t="target"]'), {url: ep.url, iframe: ep.iframe, quality: ep.quality});
+    $('targetOut').innerHTML = `<div class="muted" style="margin-top:8px">Ссылка получена (${esc(host)}): <a href="${esc(ep.url)}" target="_blank" rel="noopener">открыть</a>. iframe: ${ep.iframe ? 'да' : 'нет'}</div>`;
+    return ep;
+  }
+  setRow('target','bad', `HTTP ${res.status} · code ${res.data && res.data.code} · ссылки нет`);
+  return null;
+}
+
+async function tAuth(){
+  const t = getToken();
+  addRow('profile','Профиль: profile/info', t ? 'GET с токеном' : 'GET без токена');
+  setRow('profile','run');
+  const res = await api('profile/info');
+  if (apiCodeOk(res) && res.data.profile){
+    const p = res.data.profile;
+    setRow('profile','ok', `HTTP ${res.status} · ${res.ms} мс · ${esc(p.login || p.name || '')} · id ${p.id}`);
+    jsonDetails(document.querySelector('[data-t="profile"]'), p);
+  } else setRow('profile','bad', `HTTP ${res.status} · code ${res.data && res.data.code}${(res.data && res.data.code===401) ? ' · нужен токен' : ''}`);
+
+  addRow('fav','Закладки: favorite/all/0', 'GET с токеном');
+  setRow('fav','run');
+  const r2 = await api('favorite/all/0');
+  const favs = r2.data && r2.data.content || [];
+  if (apiCodeOk(r2)) setRow('fav','ok', `HTTP ${r2.status} · ${favs.length} закладок`);
+  else setRow('fav','bad', `HTTP ${r2.status} · code ${r2.data && r2.data.code}`);
+
+  addRow('watched','История: episode/watched', 'GET с токеном');
+  setRow('watched','run');
+  const r3 = await api('episode/watched?release_ids=' + (state.rid || 20058));
+  if (apiCodeOk(r3)) setRow('watched','ok', `HTTP ${r3.status} · sources ${(r3.data.sources||[]).length}`);
+  else setRow('watched','bad', `HTTP ${r3.status} · code ${r3.data && r3.data.code}`);
+
+  addRow('discover','Рекомендации: discover/recommendations/0', 'POST с токеном');
+  setRow('discover','run');
+  const r4 = await api('discover/recommendations/0', 'POST', {});
+  const recs = r4.data && (r4.data.content || r4.data.releases) || [];
+  if (apiCodeOk(r4)) setRow('discover','ok', `HTTP ${r4.status} · ${recs.length} рекомендаций`);
+  else setRow('discover','bad', `HTTP ${r4.status} · code ${r4.data && r4.data.code}${(r4.data && r4.data.code===401) ? ' · нужен токен' : ''}`);
+}
+
+let busy = false;
+$('runAll').onclick = async () => {
+  if (busy) return; busy = true;
+  $('tests').innerHTML = '';
+  $('runAll').disabled = true; $('summary').textContent = 'идёт проверка…';
+  try {
+    const rid = await tFilter() || 20058;
+    await tPagination(rid);
+    await tSearch();
+    await tRelease(rid);
+    await tEpisodes(rid);
+    await tAuth();
+    const rows = [...document.querySelectorAll('.t')];
+    const ok = rows.filter(r=>r.querySelector('.dot.ok')).length;
+    const bad = rows.filter(r=>r.querySelector('.dot.bad')).length;
+    $('summary').textContent = `${ok} прошло, ${bad} с ошибкой из ${rows.length} проверок`;
+  } catch(e) {
+    $('summary').textContent = 'проверка прервалась: ' + e;
+  } finally {
+    busy = false; $('runAll').disabled = false;
+  }
+};
+
+$('runAuth').onclick = async () => { await tAuth(); };
+
+$('signIn').onclick = async () => {
+  const login = $('login').value.trim(), password = $('password').value;
+  if (!login || !password){ $('signInMsg').textContent = 'заполни логин и пароль'; return; }
+  $('signInMsg').textContent = 'вхожу…';
+  const url = API + 'auth/signIn';
+  const body = new URLSearchParams({login, password}).toString();
+  try {
+    const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded','API-Version':'v2'}, body});
+    const d = await r.json().catch(()=>null);
+    if (d && d.code === 0 && d.profile && d.profile.token){
+      localStorage.setItem('anix_token', d.profile.token);
+      $('password').value = '';
+      refreshTokenUI();
+      $('signInMsg').textContent = 'вошёл: ' + (d.profile.login || d.profile.name || '');
+    } else {
+      $('signInMsg').textContent = 'не пустило: HTTP ' + r.status + ', code ' + (d && d.code);
+    }
+  } catch(e) { $('signInMsg').textContent = 'ошибка сети: ' + e; }
+};
+
+$('send').onclick = async () => {
+  const method = $('method').value;
+  const path = $('path').value.trim().replace(/^\/+/, '');
+  if (!path){ $('customOut').textContent = 'укажи путь'; return; }
+  let body = null;
+  if (method === 'POST'){
+    const raw = $('body').value.trim();
+    if (raw){ try { body = JSON.parse(raw) } catch(e){ $('customOut').innerHTML = '<pre>JSON не разобран: ' + esc(e) + '</pre>'; return; } }
+  }
+  $('customOut').innerHTML = '<div class="muted" style="margin-top:8px">отправляю…</div>';
+  const res = await api(path, method, body);
+  $('customOut').innerHTML = `<div class="muted" style="margin-top:8px">HTTP ${res.status} · ${res.ms} мс${res.data && res.data.code !== undefined ? ' · code ' + res.data.code : ''}</div><pre>${esc((res.data ? JSON.stringify(res.data, null, 2) : res.text).slice(0, 20000))}</pre>`;
+};
+
+$('loadTarget').onclick = async () => {
+  const rid = parseInt($('prid').value, 10), sid = parseInt($('psid').value, 10), pos = parseInt($('ppos').value || '1', 10);
+  if (!rid || !sid){ $('targetOut').innerHTML = '<div class="muted" style="margin-top:8px">нужны release id и source id, их даст «Проверить всё»</div>'; return; }
+  $('targetOut').innerHTML = '<div class="muted" style="margin-top:8px">получаю ссылку…</div>';
+  const ep = await tTarget(rid, sid, pos);
+  if (ep && ep.url){
+    $('targetOut').innerHTML += `<iframe id="pv" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>`;
+    $('pv').src = ep.url;
+  }
+};
+
+refreshTokenUI();
+</script>
+</body>
+</html>

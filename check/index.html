@@ -53,23 +53,70 @@ a{color:#f7a3aa}
   <div class="sub">Живые запросы к <code>https://api-s.anixsekai.com/</code> прямо из Safari. Кнопка «Проверить всё» по очереди дёргает все ручки и показывает, что реально отвечает сервер.</div>
 
   <div class="card">
-    <h2>Токен</h2>
+    <h2>Вход</h2>
     <div class="muted" id="tokenState">токена нет: тесты без авторизации</div>
-    <label for="token">Токен (profile/info → token)</label>
-    <input id="token" placeholder="вставь token" autocapitalize="off" autocorrect="off" spellcheck="false">
-    <div class="row" style="margin-top:8px">
-      <button class="small" id="saveToken">Сохранить токен</button>
-      <button class="small" id="clearToken">Убрать токен</button>
-    </div>
-    <details>
-      <summary>Вход по логину и паролю (auth/signIn)</summary>
-      <label>Логин или почта</label>
+
+    <div id="authWhenOut">
+      <label for="login">Почта или никнейм</label>
       <input id="login" autocapitalize="off" autocorrect="off" spellcheck="false">
-      <label>Пароль</label>
+      <label for="password">Пароль</label>
       <input id="password" type="password">
-      <div class="row" style="margin-top:8px"><button class="small" id="signIn">Войти</button></div>
+      <div class="row" style="margin-top:8px">
+        <button class="small primary" id="signIn">Войти</button>
+        <button class="small" id="openSignUp">Регистрация</button>
+      </div>
       <div class="muted" id="signInMsg" style="margin-top:6px">пароль уходит только на api-s.anixsekai.com и нигде не сохраняется</div>
+    </div>
+
+    <div id="signUpBox" class="hidden">
+      <label for="suLogin">Никнейм (от 3 до 20 символов)</label>
+      <input id="suLogin" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div class="muted" id="suLoginMsg" style="margin-top:4px"></div>
+      <label for="suEmail">Почта</label>
+      <input id="suEmail" type="email" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <label for="suPass">Пароль</label>
+      <input id="suPass" type="password">
+      <label for="suPass2">Повторите пароль</label>
+      <input id="suPass2" type="password">
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;color:var(--text)">
+        <input id="suConsent" type="checkbox" style="width:auto;margin-top:2px">
+        <span>Принимаю Пользовательское соглашение и даю согласие на обработку персональных данных</span>
+      </label>
+      <div class="row" style="margin-top:10px">
+        <button class="small primary" id="signUp">Создать профиль</button>
+        <button class="small" id="backToSignIn">Назад</button>
+      </div>
+      <div class="muted" id="suMsg" style="margin-top:6px"></div>
+    </div>
+
+    <div id="verifyBox" class="hidden">
+      <div class="muted" id="vSent" style="margin-top:10px"></div>
+      <label for="vCode">Код из письма</label>
+      <input id="vCode" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div class="row" style="margin-top:8px">
+        <button class="small primary" id="verifyBtn">Подтвердить</button>
+        <button class="small" id="resendBtn">Отправить код ещё раз</button>
+        <button class="small" id="cancelVerify">Отмена</button>
+      </div>
+      <div class="muted" id="vMsg" style="margin-top:6px"></div>
+    </div>
+
+    <div id="authWhenIn" class="hidden">
+      <div class="row" style="margin-top:8px">
+        <button class="small" id="logout">Выйти</button>
+      </div>
+    </div>
+
+    <details style="margin-top:10px">
+      <summary>Вставить токен вручную</summary>
+      <label for="token">Токен (profileToken.token)</label>
+      <input id="token" placeholder="вставь token" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div class="row" style="margin-top:8px">
+        <button class="small" id="saveToken">Сохранить токен</button>
+        <button class="small" id="clearToken">Убрать токен</button>
+      </div>
     </details>
+    <div class="muted" style="margin-top:8px">Вход через Google, ВКонтакте, Яндекс и Telegram работает только в самом приложении Anixart: для сайта у них нет ключей, и Google отвечает ошибкой origin_mismatch.</div>
   </div>
 
   <div class="card">
@@ -118,13 +165,62 @@ const IMG_PROXY = 'https://images.weserv.nl/?url=';
 const $ = (id) => document.getElementById(id);
 
 function getToken(){ return localStorage.getItem('anix_token') || ''; }
-function refreshTokenUI(){
-  const t = getToken();
-  $('tokenState').textContent = t ? 'токен сохранён, авторизованные ручки будут с ним' : 'токена нет: тесты без авторизации';
-  if (t) $('token').value = t;
+function getLogin(){ return localStorage.getItem('anix_login') || ''; }
+function setSession(token, login){
+  localStorage.setItem('anix_token', token);
+  if (login) localStorage.setItem('anix_login', login);
+  refreshAuthUI();
 }
-$('saveToken').onclick = () => { localStorage.setItem('anix_token', $('token').value.trim()); refreshTokenUI(); };
-$('clearToken').onclick = () => { localStorage.removeItem('anix_token'); $('token').value=''; refreshTokenUI(); };
+function clearSession(){
+  localStorage.removeItem('anix_token');
+  localStorage.removeItem('anix_login');
+  refreshAuthUI();
+}
+function showBox(id){
+  for (const x of ['authWhenOut','signUpBox','verifyBox','authWhenIn']){
+    $(x).classList.toggle('hidden', x !== id);
+  }
+}
+function refreshAuthUI(){
+  const t = getToken();
+  $('tokenState').textContent = t
+    ? ('вошёл' + (getLogin() ? ': ' + getLogin() : '') + ', авторизованные ручки идут с токеном')
+    : 'токена нет: тесты без авторизации';
+  if (t) $('token').value = t;
+  showBox(t ? 'authWhenIn' : 'authWhenOut');
+}
+$('saveToken').onclick = () => { localStorage.setItem('anix_token', $('token').value.trim()); refreshAuthUI(); };
+$('clearToken').onclick = () => { $('token').value=''; clearSession(); };
+$('logout').onclick = () => { clearSession(); $('signInMsg').textContent = 'вышел из профиля'; };
+
+async function apiForm(path, fields, opts={}){
+  const headers = {'API-Version':'v2','Content-Type':'application/x-www-form-urlencoded'};
+  if (opts.long) headers['X-Long-Code'] = '1';
+  try {
+    const r = await fetch(API + path, {method:'POST', headers, body: new URLSearchParams(fields).toString()});
+    const text = await r.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch(e) {}
+    return {ok:r.ok, status:r.status, data, text};
+  } catch(e) {
+    return {ok:false, status:0, data:null, text:String(e)};
+  }
+}
+
+const AUTH_ERRORS = {
+  2:'неверный логин или почта',
+  3:'неверный пароль',
+  4:'неверный пароль',
+  5:'этот никнейм уже занят',
+  6:'эта почта уже занята',
+  7:'неверный код',
+  8:'код больше не действует',
+  9:'устаревший запрос, начни регистрацию заново',
+  10:'почта не принимается, попробуй другую',
+  11:'слишком много регистраций с этого устройства',
+  401:'нужен токен'
+};
+function authError(d){ return AUTH_ERRORS[d && d.code] || ('код ответа ' + (d && d.code)); }
 
 function proxied(url){
   if(!url) return '';
@@ -354,24 +450,108 @@ $('runAll').onclick = async () => {
 
 $('runAuth').onclick = async () => { await tAuth(); };
 
+let pendingVerify = null;
+
+$('openSignUp').onclick = () => { $('suMsg').textContent=''; showBox('signUpBox'); };
+$('backToSignIn').onclick = () => { showBox('authWhenOut'); };
+$('cancelVerify').onclick = () => { pendingVerify = null; showBox('authWhenOut'); };
+
 $('signIn').onclick = async () => {
   const login = $('login').value.trim(), password = $('password').value;
   if (!login || !password){ $('signInMsg').textContent = 'заполни логин и пароль'; return; }
   $('signInMsg').textContent = 'вхожу…';
-  const url = API + 'auth/signIn';
-  const body = new URLSearchParams({login, password}).toString();
-  try {
-    const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded','API-Version':'v2'}, body});
-    const d = await r.json().catch(()=>null);
-    if (d && d.code === 0 && d.profile && d.profile.token){
-      localStorage.setItem('anix_token', d.profile.token);
-      $('password').value = '';
-      refreshTokenUI();
-      $('signInMsg').textContent = 'вошёл: ' + (d.profile.login || d.profile.name || '');
-    } else {
-      $('signInMsg').textContent = 'не пустило: HTTP ' + r.status + ', code ' + (d && d.code);
-    }
-  } catch(e) { $('signInMsg').textContent = 'ошибка сети: ' + e; }
+  $('signIn').disabled = true;
+  const res = await apiForm('auth/signIn', {login, password});
+  $('signIn').disabled = false;
+  const d = res.data;
+  if (d && d.code === 0 && d.profileToken && d.profileToken.token){
+    $('password').value = '';
+    const name = (d.profile && (d.profile.login || d.profile.name)) || login;
+    setSession(d.profileToken.token, name);
+    $('signInMsg').textContent = 'вошёл: ' + name;
+  } else {
+    $('signInMsg').textContent = 'не пустило: ' + (res.status ? authError(d) : 'ошибка сети');
+  }
+};
+
+$('suLogin').oninput = async () => {
+  const login = $('suLogin').value.trim();
+  const box = $('suLoginMsg');
+  box.textContent = '';
+  if (login.length < 3) return;
+  if (login.length > 20){ box.textContent = 'никнейм: от 3 до 20 символов'; return; }
+  const res = await apiForm('auth/checkLogin', {login});
+  const d = res.data;
+  if (!d || d.code !== 0) return;
+  if (d.available){ box.textContent = 'никнейм свободен'; box.style.color = 'var(--ok)'; }
+  else {
+    const s = Array.isArray(d.suggestedLogins) && d.suggestedLogins.length ? ' Свободные: ' + d.suggestedLogins.join(', ') : '';
+    box.textContent = 'никнейм занят.' + s; box.style.color = 'var(--bad)';
+  }
+};
+
+$('signUp').onclick = async () => {
+  const login = $('suLogin').value.trim(), email = $('suEmail').value.trim();
+  const password = $('suPass').value, password2 = $('suPass2').value;
+  const m = $('suMsg');
+  m.style.color = '';
+  if (login.length < 3 || login.length > 20){ m.textContent = 'никнейм: от 3 до 20 символов'; return; }
+  if (!email || !email.includes('@')){ m.textContent = 'укажи почту'; return; }
+  if (!password){ m.textContent = 'укажи пароль'; return; }
+  if (password !== password2){ m.textContent = 'пароли не совпадают'; return; }
+  if (!$('suConsent').checked){ m.textContent = 'нужно согласие на обработку данных'; return; }
+  m.textContent = 'отправляю…';
+  $('signUp').disabled = true;
+  const res = await apiForm('auth/signUp', {login, email, password}, {long:true});
+  $('signUp').disabled = false;
+  const d = res.data;
+  if (d && d.code === 0 && d.hash){
+    pendingVerify = {login, email, password, hash: d.hash};
+    $('suPass').value = ''; $('suPass2').value = '';
+    const len = d.codeLength ? (' Код из ' + d.codeLength + ' символов.') : '';
+    $('vSent').textContent = 'Мы отправили код на ' + email + '.' + len;
+    $('vCode').value = '';
+    $('vMsg').textContent = 'проверь почту, может быть в спаме';
+    showBox('verifyBox');
+  } else {
+    m.textContent = 'не вышло: ' + (res.status ? authError(d) : 'ошибка сети');
+  }
+};
+
+$('verifyBtn').onclick = async () => {
+  if (!pendingVerify){ showBox('authWhenOut'); return; }
+  const code = $('vCode').value.trim();
+  const m = $('vMsg');
+  if (!code){ m.textContent = 'введи код из письма'; return; }
+  m.textContent = 'проверяю код…';
+  $('verifyBtn').disabled = true;
+  const res = await apiForm('auth/verify', {
+    login: pendingVerify.login, email: pendingVerify.email, password: pendingVerify.password,
+    hash: pendingVerify.hash, code
+  });
+  $('verifyBtn').disabled = false;
+  const d = res.data;
+  if (d && d.code === 0 && d.profileToken && d.profileToken.token){
+    const name = (d.profile && (d.profile.login || d.profile.name)) || pendingVerify.login;
+    pendingVerify = null;
+    setSession(d.profileToken.token, name);
+    $('signInMsg').textContent = 'профиль создан, ты вошёл как ' + name;
+  } else {
+    m.textContent = 'не вышло: ' + (res.status ? authError(d) : 'ошибка сети');
+  }
+};
+
+$('resendBtn').onclick = async () => {
+  if (!pendingVerify){ showBox('authWhenOut'); return; }
+  const m = $('vMsg');
+  m.textContent = 'отправляю код ещё раз…';
+  const res = await apiForm('auth/resend', {
+    login: pendingVerify.login, email: pendingVerify.email, password: pendingVerify.password,
+    hash: pendingVerify.hash
+  }, {long:true});
+  const d = res.data;
+  if (d && d.code === 0) m.textContent = 'код отправлен ещё раз';
+  else m.textContent = 'не вышло: ' + (res.status ? authError(d) : 'ошибка сети');
 };
 
 $('send').onclick = async () => {
@@ -399,7 +579,7 @@ $('loadTarget').onclick = async () => {
   }
 };
 
-refreshTokenUI();
+refreshAuthUI();
 </script>
 </body>
 </html>

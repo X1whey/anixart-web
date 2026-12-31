@@ -402,11 +402,12 @@ async function tAuth(){
   addRow('profile','Профиль: profile/info', t ? 'GET с токеном' : 'GET без токена');
   setRow('profile','run');
   const res = await api('profile/info');
-  if (apiCodeOk(res) && res.data.profile){
-    const p = res.data.profile;
-    setRow('profile','ok', `HTTP ${res.status} · ${res.ms} мс · ${esc(p.login || p.name || '')} · id ${p.id}`);
-    jsonDetails(document.querySelector('[data-t="profile"]'), p);
-  } else setRow('profile','bad', `HTTP ${res.status} · code ${res.data && res.data.code}${(res.data && res.data.code===401) ? ' · нужен токен' : ''}`);
+  const pi = res.data;
+  if (res.ok && pi && pi.code === 0){
+    const ban = pi.isBanned || pi.isPermBanned ? ' · забанен' : '';
+    setRow('profile','ok', `HTTP ${res.status} · ${res.ms} мс · рейтинг ${pi.ratingScore ?? '?'} · уровень ${pi.privilegeLevel ?? '?'}${ban}`);
+    jsonDetails(document.querySelector('[data-t="profile"]'), pi);
+  } else setRow('profile','bad', `HTTP ${res.status} · code ${pi && pi.code}${(pi && pi.code===401) ? ' · нужен токен' : ''}`);
 
   addRow('fav','Закладки: favorite/all/0', 'GET с токеном');
   setRow('fav','run');
@@ -424,9 +425,11 @@ async function tAuth(){
   addRow('discover','Рекомендации: discover/recommendations/0', 'POST с токеном');
   setRow('discover','run');
   const r4 = await api('discover/recommendations/0', 'POST', {});
-  const recs = r4.data && (r4.data.content || r4.data.releases) || [];
-  if (apiCodeOk(r4)) setRow('discover','ok', `HTTP ${r4.status} · ${recs.length} рекомендаций`);
-  else setRow('discover','bad', `HTTP ${r4.status} · code ${r4.data && r4.data.code}${(r4.data && r4.data.code===401) ? ' · нужен токен' : ''}`);
+  const d4 = r4.data;
+  const recs = d4 && (d4.content || d4.releases) || [];
+  const ok4 = r4.ok && d4 && (d4.code === 0 || d4.code === null || d4.code === undefined) && Array.isArray(recs);
+  if (ok4) setRow('discover','ok', `HTTP ${r4.status} · ${recs.length} рекомендаций`);
+  else setRow('discover','bad', `HTTP ${r4.status} · code ${d4 && d4.code}${(d4 && d4.code===401) ? ' · нужен токен' : ''}`);
 }
 
 let busy = false;

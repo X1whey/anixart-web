@@ -2,20 +2,39 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
 <title>Anixart</title>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<header id="topbar"></header>
-<main id="view"></main>
-<nav id="tabbar">
-  <a href="#/home" data-tab="home"><span>Главная</span></a>
-  <a href="#/catalog" data-tab="catalog"><span>Каталог</span></a>
-  <a href="#/search" data-tab="search"><span>Поиск</span></a>
-  <a href="#/bookmarks" data-tab="bookmarks"><span>Закладки</span></a>
-  <a href="#/profile" data-tab="profile"><span>Профиль</span></a>
-</nav>
+<div id="app">
+  <header id="topbar"></header>
+  <main id="view"></main>
+  <nav id="tabbar">
+    <a href="#/home" data-tab="home">
+      <svg viewBox="0 0 24 24"><path d="M12 3.2 3.5 10v10.3c0 .4.3.7.7.7h5.1v-6.4h5.4V21h5.1c.4 0 .7-.3.7-.7V10L12 3.2Z"/></svg>
+      <span>Главная</span>
+    </a>
+    <a href="#/discover" data-tab="discover">
+      <svg viewBox="0 0 24 24"><path d="M12 2.5A9.5 9.5 0 1 0 21.5 12 9.5 9.5 0 0 0 12 2.5Zm4.2 5.3-2.4 5.6-5.6 2.4 2.4-5.6 5.6-2.4Z"/></svg>
+      <span>Обзор</span>
+    </a>
+    <a href="#/bookmarks" data-tab="bookmarks">
+      <svg viewBox="0 0 24 24"><path d="M6.5 3h11c.6 0 1 .4 1 1v17l-6.5-4.3L5.5 21V4c0-.6.4-1 1-1Z"/></svg>
+      <span>Закладки</span>
+    </a>
+    <a href="#/feed" data-tab="feed">
+      <svg viewBox="0 0 24 24"><path d="M4 4h16c.6 0 1 .4 1 1v14c0 .6-.4 1-1 1H4c-.6 0-1-.4-1-1V5c0-.6.4-1 1-1Zm2 3v3h5V7H6Zm7 0v3h5V7h-5ZM6 12v2h5v-2H6Zm7 0v2h5v-2h-5ZM6 16v2h12v-2H6Z"/></svg>
+      <span>Лента</span>
+    </a>
+    <a href="#/search" data-tab="search">
+      <svg viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.5 4.5-1.4 1.4-4.5-4.5A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
+      <span>Поиск</span>
+    </a>
+  </nav>
+</div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

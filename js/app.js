@@ -572,8 +572,9 @@ async function profileView() {
     if (!login || !password) { err.textContent = 'Введи логин и пароль'; return }
     try {
       const d = await api('auth/signIn', { method: 'POST', form: { login, password } })
-      if (d.token) {
-        token = d.token
+      const tk = d.token || (d.profileToken && d.profileToken.token)
+      if (tk) {
+        token = tk
         localStorage.setItem('anix_token', token)
         cache.favorites = null
         profile = { login }

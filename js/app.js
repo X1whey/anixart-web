@@ -13,15 +13,99 @@ try { profile = JSON.parse(localStorage.getItem('anix_profile') || 'null') } cat
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
+// Подпись клиента, которую Anixart требует для действий (вход, лайки, закладки).
+// Порт server/sign.js из открытого клиента arigandores/anix.
+const SIGN_VERSION_CODE = 26090418
+const SIGN_PACKAGE = 'com.swiftsoft.anixartd'
+const SIGN_MD5 = '9aa5c7af74e8cd70c86f7f9587bde23d'
+const SIGN_ALNUM = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1))
+const randomString = (n) => Array.from({ length: n }, () => SIGN_ALNUM[randInt(0, SIGN_ALNUM.length - 1)]).join('')
+const rangeArr = (a, b) => { const r = []; for (let i = a; i <= b; i++) r.push(i); return r }
+const pickChars = (n, codes) => Array.from({ length: n }, () => String.fromCharCode(codes[randInt(0, codes.length - 1)])).join('')
+const reverseStr = (s) => s.split('').reverse().join('')
+const digitShift = (k, s) => s.replace(/[0-9]/g, (ch) => String.fromCharCode((ch.charCodeAt(0) - k < 48) ? ch.charCodeAt(0) - k + 10 : ch.charCodeAt(0) - k))
+function caesarShift(k, s) {
+  const m = k % 26
+  if (m === 0) return s
+  return s.replace(/[A-Za-z]/g, (ch) => {
+    let c = ch.charCodeAt(0)
+    if (c >= 65 && c < 91) { c += m; if (c > 90) c -= 26 }
+    else if (c >= 97 && c < 123) { c += m; if (c > 122) c -= 26 }
+    return String.fromCharCode(c)
+  })
+}
+const digitCount = (s) => (s.match(/[0-9]/g) || []).length
+const b64 = (s) => btoa(unescape(encodeURIComponent(s)))
+function signHeader(sdkInt = 34) {
+  const a = randomString(4)
+  const b = randomString(8)
+  const k = randInt(1, 9)
+  const p1 = pickChars(6, [...rangeArr(65, 70), ...rangeArr(117, 122), ...rangeArr(48, 50), 43, 33, 38, 60, 41])
+  const str4 = '1' + reverseStr(String(Math.floor(Date.now() / 1000)))
+  const vc = String(SIGN_VERSION_CODE)
+  const ts = (BigInt(str4) + BigInt(vc.slice(-4))).toString()
+  const mixCodes = [...rangeArr(78, 90), ...rangeArr(97, 109), ...rangeArr(53, 57), 43, 33, 38, 60, 41]
+  let mixed = ''
+  for (const d of ts) mixed += d + pickChars(1, mixCodes)
+  const p2 = pickChars(7, [...rangeArr(71, 76), ...rangeArr(111, 116), ...rangeArr(51, 52), 63, 94, 40, 46, 47])
+  const p3 = pickChars(4, [...rangeArr(77, 82), ...rangeArr(105, 110), ...rangeArr(53, 54), 36, 92, 37, 125, 64])
+  const n1 = [99, 74, 49][randInt(0, 2)] - Number(vc.slice(-2))
+  const p4 = pickChars(7, [...rangeArr(83, 90), ...rangeArr(97, 104), ...rangeArr(55, 57), 43, 93, 62, 123, 63])
+  const sdkLast = Number(String(sdkInt).slice(-1))
+  const r = randInt(10, 27)
+  const str5 = p1 + mixed + p2 + p3 + String(n1) + p4 + String(sdkLast) + String(r)
+  const rs = String(r)
+  const first = Number(rs[0])
+  const last = Number(rs[rs.length - 1])
+  const i5 = first + last
+  let str
+  if (first === 1) {
+    str = b64(caesarShift(last, digitShift(i5 - 1, str5))) + String(last) +
+      pickChars(2, [...rangeArr(49, 53), 43, 37, 60, 38, 63]) + pickChars(1, [38, 123, 93, 35, 64])
+  } else {
+    str = caesarShift(last, digitShift(i5, b64(str5))) + String(last) +
+      pickChars(2, [...rangeArr(54, 57), 33, 94, 62, 126, 47]) + pickChars(1, [37, 125, 91, 36, 94])
+  }
+  const sigPart = caesarShift(digitCount(a) + 1, reverseStr(SIGN_MD5))
+  const pkgPart = caesarShift(digitCount(b) + 2, SIGN_PACKAGE)
+  return digitShift(k, b64(a + str + sigPart + pkgPart + b)) + String(k) + randomString(7)
+}
+function codecProfileHeader() {
+  const i = 128
+  const t = Math.floor(Date.now() / 60000) & 63
+  const x = i ^ t
+  return `${(x >> 3) + 2}.${x & 7}.${(t * 7 + i * 13 + 90) & 255}`
+}
+function apiHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    'Sign': signHeader(34),
+    'X-Media-Session': '',
+    'X-Codec-Profile': codecProfileHeader(),
+  }
+}
+
 async function api(path, opts = {}) {
   let url = API + path
   if (token) url += (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token)
+  const headers = apiHeaders()
+  let body
+  if (opts.form) {
+    headers['Content-Type'] = 'application/x-www-form-urlencoded'
+    body = new URLSearchParams(opts.form).toString()
+  } else if (opts.body) {
+    body = JSON.stringify(opts.body)
+  }
   const r = await fetch(url, {
     method: opts.method || 'GET',
-    headers: { 'Content-Type': 'application/json' },
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
+    headers,
+    body,
   })
-  const d = await r.json()
+  const txt = await r.text()
+  let d
+  try { d = txt ? JSON.parse(txt) : {} } catch (e) { d = { code: -1, raw: txt.slice(0, 200) } }
+  if (!d || typeof d !== 'object') d = { code: -1 }
   if (d && d.code === 401) { logoutLocal(); throw new Error('auth') }
   return d
 }
@@ -273,7 +357,7 @@ async function releaseView(id) {
     const add = !favbtn.classList.contains('on')
     favbtn.disabled = true
     try {
-      const d = await api(`favorite/${add ? 'add' : 'remove'}`, { method: 'POST', body: { release_id: Number(r.id) } })
+      const d = await api(`favorite/${add ? 'add' : 'delete'}/${Number(r.id)}`)
       if (d.code === 0) {
         favbtn.classList.toggle('on', add)
         favbtn.querySelector('span').textContent = add ? 'В закладках' : 'В закладки'
@@ -487,7 +571,7 @@ async function profileView() {
     const password = document.getElementById('pass').value
     if (!login || !password) { err.textContent = 'Введи логин и пароль'; return }
     try {
-      const d = await api('auth/signIn', { method: 'POST', body: { login, password } })
+      const d = await api('auth/signIn', { method: 'POST', form: { login, password } })
       if (d.token) {
         token = d.token
         localStorage.setItem('anix_token', token)
@@ -501,7 +585,7 @@ async function profileView() {
         localStorage.setItem('anix_profile', JSON.stringify(profile))
         profileView()
       } else {
-        err.textContent = d.detail || d.error || 'Не удалось войти'
+        err.textContent = (d.detail || d.error || 'Не удалось войти') + (d.code != null ? ' (код ' + d.code + ')' : '')
       }
     } catch (e3) {
       err.textContent = 'Не удалось войти'
